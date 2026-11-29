@@ -18,6 +18,14 @@ keel::String NativeFS::readFile(keel::StringRef path)
     return keel::move(res.value());
 }
 
+keel::UniquePtr<keel::ByteReader> NativeFS::openRead(keel::StringRef path)
+{
+    auto res = keel::FileReader::open(path);
+    if (res.is_err())
+        throw keel::Exception(keel::format("cannot open '{}' for reading", path).c_str());
+    return keel::make_unique<keel::FileReader>(keel::move(res.value()));
+}
+
 void NativeFS::writeFile(keel::StringRef path, keel::StringRef content)
 {
     keel::Error err = keel::fs_write_text(path, content);

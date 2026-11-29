@@ -8,11 +8,46 @@
 #include <keel/core.h>
 #include <keel/format.h>
 #include <keel/function.h>
+#include <keel/io.h>
 #include <keel/optional.h>
+#include <keel/smart_ptr.h>
 #include <keel/string.h>
 
 
 namespace numkit::sys {
+
+// Owning ByteReader backed by an in-memory keel::String buffer (used as default VirtualFS::openRead fallback).
+class OwnedMemoryReader final : public keel::ByteReader
+{
+public:
+    explicit OwnedMemoryReader(keel::String bytes) noexcept : data_(keel::move(bytes)) {}
+
+    [[nodiscard]] keel::u64 size() const noexcept override
+    {
+        return keel::as<keel::u64>(data_.size());
+    }
+
+    [[nodiscard]] keel::Result<keel::usize> read_at(keel::u64 offset,
+                                                    keel::MutArrayRef<keel::u8> buf) const noexcept override
+    {
+        if (buf.empty() || offset >= keel::as<keel::u64>(data_.size()))
+            return keel::usize{0};
+        const keel::usize off = keel::as<keel::usize>(offset);
+        const keel::usize avail = data_.size() - off;
+        const keel::usize n = (buf.size() < avail) ? buf.size() : avail;
+        keel::mem_copy(buf.data(), data_.data() + off, n);
+        return n;
+    }
+
+    [[nodiscard]] keel::ArrayRef<keel::u8> contiguous_view() const noexcept override
+    {
+        return keel::ArrayRef<keel::u8>(
+            reinterpret_cast<const keel::u8 *>(data_.data()), data_.size());
+    }
+
+private:
+    keel::String data_;
+};
 
 struct DirEntry
 {
@@ -39,6 +74,13 @@ public:
     virtual bool exists(keel::StringRef path) = 0;
 
     virtual keel::String readFileBytes(keel::StringRef path) { return readFile(path); }
+
+    // Opens a random-access read stream for `path` without necessarily loading the whole file into memory.
+    // Default implementation wraps `readFileBytes(path)` in an `OwnedMemoryReader` for virtual filesystems.
+    virtual keel::UniquePtr<keel::ByteReader> openRead(keel::StringRef path)
+    {
+        return keel::make_unique<OwnedMemoryReader>(readFileBytes(path));
+    }
 
     virtual void writeFileBytes(keel::StringRef path, keel::StringRef bytes)
     {
@@ -88,6 +130,7 @@ class NativeFS final : public VirtualFS
 {
 public:
     keel::String readFile(keel::StringRef path) override;
+    keel::UniquePtr<keel::ByteReader> openRead(keel::StringRef path) override;
     void writeFile(keel::StringRef path, keel::StringRef content) override;
     bool exists(keel::StringRef path) override;
     keel::String name() const override { return keel::String::from("native"); }
@@ -109,6 +152,7 @@ public:
     using WriteFunc = keel::Function<void(keel::StringRef, keel::StringRef)>;
     using ExistsFunc = keel::Function<bool(keel::StringRef)>;
     using ReadBytesFunc = keel::Function<keel::String(keel::StringRef)>;
+    using OpenReadFunc = keel::Function<keel::UniquePtr<keel::ByteReader>(keel::StringRef)>;
     using WriteBytesFunc = keel::Function<void(keel::StringRef, keel::StringRef)>;
 
     using ListDirFunc = keel::Function<keel::Array<DirEntry>(keel::StringRef)>;
@@ -146,6 +190,13 @@ public:
     {
         if (readBytes_) return readBytes_(path);
         return readFile(path);
+    }
+
+    void setOpenRead(OpenReadFunc f) { openRead_ = keel::move(f); }
+    keel::UniquePtr<keel::ByteReader> openRead(keel::StringRef path) override
+    {
+        if (openRead_) return openRead_(path);
+        return VirtualFS::openRead(path);
     }
 
     void setWriteBytes(WriteBytesFunc f) { writeBytes_ = keel::move(f); }
@@ -203,6 +254,7 @@ private:
     WriteFunc write_;
     ExistsFunc exists_;
     ReadBytesFunc readBytes_;
+    OpenReadFunc openRead_;
     WriteBytesFunc writeBytes_;
     ListDirFunc listDir_;
     StatFunc stat_;
