@@ -95,6 +95,11 @@ public:
     virtual void registerVarDeclCommand(keel::StringRef cmdName, VarDeclExtractor fn) {
         (void)cmdName; (void)fn;
     }
+
+    // Cooperative execution cancellation & timeout checks for long-running
+    // toolbox/plugin loops. Throws numkit::Error when cancelled or timed out.
+    virtual void checkCancelled() const {}
+    virtual bool isCancelRequested() const noexcept { return false; }
 };
 
 struct CallContext
