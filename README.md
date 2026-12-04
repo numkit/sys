@@ -4,6 +4,12 @@ Operating system abstractions, virtual filesystem (VFS), process execution, envi
 
 Part of the **NumKit** modular runtime architecture (Layer 0.5 System).
 
+## SAST Tools
+
+[![PVS-Studio](https://img.shields.io/badge/PVS--Studio-SAST%20Verified-01a8e5?style=for-the-badge)](https://pvs-studio.com/pvs-studio/?utm_source=website&utm_medium=github&utm_campaign=open_source)
+
+[PVS-Studio](https://pvs-studio.com/pvs-studio/?utm_source=website&utm_medium=github&utm_campaign=open_source) - static code analyzer for Enterprise (C, C++, C#, Go, and Java) and Web (JS and TS) development.
+
 ## Features
 
 - **Process Execution (`numkit/sys/process.hpp`)**: Cross-platform process launcher with captured stdout/stderr, exit code reporting, and executable presence detection (`runProcess`, `isCommandAvailable`).
