@@ -25,11 +25,31 @@ if(NOT TARGET numkit_value)
     endif()
 endif()
 
+if(NOT TARGET keel::compress)
+    find_package(keel_compress QUIET CONFIG)
+    if(TARGET keel::keel_compress AND NOT TARGET keel::compress)
+        add_library(keel::compress ALIAS keel::keel_compress)
+    endif()
+endif()
+if(NOT TARGET keel::compress)
+    set(KEEL_COMPRESS_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../../keelcpp/compress/CMakeLists.txt" AND NOT DEFINED FETCHCONTENT_SOURCE_DIR_KEEL_COMPRESS)
+        set(FETCHCONTENT_SOURCE_DIR_KEEL_COMPRESS "${CMAKE_CURRENT_SOURCE_DIR}/../../../keelcpp/compress" CACHE PATH "Local keel_compress checkout")
+    endif()
+    FetchContent_Declare(
+        keel_compress
+        GIT_REPOSITORY https://github.com/keelcpp/compress.git
+        GIT_TAG        420ebbcaae0931f8e248cc7a7bcaf524f12a54c5
+    )
+    FetchContent_MakeAvailable(keel_compress)
+endif()
+
 set(NUMKIT_SYS_SOURCES
     src/vfs.cpp
     src/fs_context.cpp
     src/process.cpp
     src/toolchain.cpp
+    src/deflate.cpp
 )
 
 add_library(numkit_sys STATIC ${NUMKIT_SYS_SOURCES})
@@ -41,7 +61,7 @@ target_include_directories(numkit_sys PUBLIC
     $<INSTALL_INTERFACE:include>
 )
 
-target_link_libraries(numkit_sys PUBLIC numkit_value)
+target_link_libraries(numkit_sys PUBLIC numkit_value PRIVATE keel::compress)
 
 if(MSVC)
     target_compile_options(numkit_sys PRIVATE /W4 /MP /bigobj)
