@@ -206,14 +206,26 @@ void bindMultiCtx(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArra
 template <FixedName Name, keel::usize FixedArgs, keel::usize MaxOuts, detail::MultiFnPtr<FixedArgs, CtxKind::None, true> Fn>
 void bindMultiOpts(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx) { bind<Name, Fn, FixedArgs, MaxOuts>(args, nargout, outs, ctx); }
 
+template <FixedName Name, keel::usize MinArgs, keel::usize FixedArgs, keel::usize MaxOuts, detail::MultiFnPtr<FixedArgs, CtxKind::None, true> Fn>
+void bindMultiOpts(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx) { bind<Name, Fn, MinArgs, MaxOuts>(args, nargout, outs, ctx); }
+
 template <FixedName Name, keel::usize FixedArgs, keel::usize MaxOuts, detail::MultiFnPtr<FixedArgs, CtxKind::Fs, true> Fn>
 void bindMultiOptsFs(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx) { bind<Name, Fn, FixedArgs, MaxOuts>(args, nargout, outs, ctx); }
+
+template <FixedName Name, keel::usize MinArgs, keel::usize FixedArgs, keel::usize MaxOuts, detail::MultiFnPtr<FixedArgs, CtxKind::Fs, true> Fn>
+void bindMultiOptsFs(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx) { bind<Name, Fn, MinArgs, MaxOuts>(args, nargout, outs, ctx); }
 
 template <FixedName Name, keel::usize FixedArgs, keel::usize MaxOuts, detail::MultiFnPtr<FixedArgs, CtxKind::Rng, true> Fn>
 void bindMultiOptsRng(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx) { bind<Name, Fn, FixedArgs, MaxOuts>(args, nargout, outs, ctx); }
 
+template <FixedName Name, keel::usize MinArgs, keel::usize FixedArgs, keel::usize MaxOuts, detail::MultiFnPtr<FixedArgs, CtxKind::Rng, true> Fn>
+void bindMultiOptsRng(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx) { bind<Name, Fn, MinArgs, MaxOuts>(args, nargout, outs, ctx); }
+
 template <FixedName Name, keel::usize FixedArgs, keel::usize MaxOuts, detail::MultiFnPtr<FixedArgs, CtxKind::Plugin, true> Fn>
 void bindMultiOptsCtx(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx) { bind<Name, Fn, FixedArgs, MaxOuts>(args, nargout, outs, ctx); }
+
+template <FixedName Name, keel::usize MinArgs, keel::usize FixedArgs, keel::usize MaxOuts, detail::MultiFnPtr<FixedArgs, CtxKind::Plugin, true> Fn>
+void bindMultiOptsCtx(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx) { bind<Name, Fn, MinArgs, MaxOuts>(args, nargout, outs, ctx); }
 
 // ── Single-name constexpr BuiltinEntry table builders ───────────────────────
 
@@ -235,13 +247,25 @@ template <FixedName Name, keel::usize MinArgs, keel::usize MaxArgs, keel::usize 
 template <FixedName Name, keel::usize FixedArgs, keel::usize MaxOuts, detail::MultiFnPtr<FixedArgs, CtxKind::None, true> Fn>
 [[nodiscard]] consteval BuiltinEntry entryMultiOpts() noexcept { return {detail::kNameStorage<Name>.c_str(), &bindMultiOpts<Name, FixedArgs, MaxOuts, Fn>}; }
 
+template <FixedName Name, keel::usize MinArgs, keel::usize FixedArgs, keel::usize MaxOuts, detail::MultiFnPtr<FixedArgs, CtxKind::None, true> Fn>
+[[nodiscard]] consteval BuiltinEntry entryMultiOpts() noexcept { return {detail::kNameStorage<Name>.c_str(), &bindMultiOpts<Name, MinArgs, FixedArgs, MaxOuts, Fn>}; }
+
 template <FixedName Name, keel::usize FixedArgs, keel::usize MaxOuts, detail::MultiFnPtr<FixedArgs, CtxKind::Fs, true> Fn>
 [[nodiscard]] consteval BuiltinEntry entryMultiOptsFs() noexcept { return {detail::kNameStorage<Name>.c_str(), &bindMultiOptsFs<Name, FixedArgs, MaxOuts, Fn>}; }
+
+template <FixedName Name, keel::usize MinArgs, keel::usize FixedArgs, keel::usize MaxOuts, detail::MultiFnPtr<FixedArgs, CtxKind::Fs, true> Fn>
+[[nodiscard]] consteval BuiltinEntry entryMultiOptsFs() noexcept { return {detail::kNameStorage<Name>.c_str(), &bindMultiOptsFs<Name, MinArgs, FixedArgs, MaxOuts, Fn>}; }
 
 template <FixedName Name, keel::usize FixedArgs, keel::usize MaxOuts, detail::MultiFnPtr<FixedArgs, CtxKind::Rng, true> Fn>
 [[nodiscard]] consteval BuiltinEntry entryMultiOptsRng() noexcept { return {detail::kNameStorage<Name>.c_str(), &bindMultiOptsRng<Name, FixedArgs, MaxOuts, Fn>}; }
 
+template <FixedName Name, keel::usize MinArgs, keel::usize FixedArgs, keel::usize MaxOuts, detail::MultiFnPtr<FixedArgs, CtxKind::Rng, true> Fn>
+[[nodiscard]] consteval BuiltinEntry entryMultiOptsRng() noexcept { return {detail::kNameStorage<Name>.c_str(), &bindMultiOptsRng<Name, MinArgs, FixedArgs, MaxOuts, Fn>}; }
+
 template <FixedName Name, keel::usize FixedArgs, keel::usize MaxOuts, detail::MultiFnPtr<FixedArgs, CtxKind::Plugin, true> Fn>
 [[nodiscard]] consteval BuiltinEntry entryMultiOptsCtx() noexcept { return {detail::kNameStorage<Name>.c_str(), &bindMultiOptsCtx<Name, FixedArgs, MaxOuts, Fn>}; }
+
+template <FixedName Name, keel::usize MinArgs, keel::usize FixedArgs, keel::usize MaxOuts, detail::MultiFnPtr<FixedArgs, CtxKind::Plugin, true> Fn>
+[[nodiscard]] consteval BuiltinEntry entryMultiOptsCtx() noexcept { return {detail::kNameStorage<Name>.c_str(), &bindMultiOptsCtx<Name, MinArgs, FixedArgs, MaxOuts, Fn>}; }
 
 } // namespace numkit::sys
