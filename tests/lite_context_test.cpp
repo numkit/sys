@@ -13,9 +13,9 @@ numkit::Value addOpt(const numkit::Value &a, const numkit::Value &b = numkit::Va
     return numkit::Value::scalar(x + y, mr);
 }
 
-void sumAndDiff(keel::MutArrayRef<numkit::Value> outs,
-                const numkit::Value &a,
+void sumAndDiff(const numkit::Value &a,
                 const numkit::Value &b,
+                keel::MutArrayRef<numkit::Value> outs,
                 keel::Allocator *mr)
 {
     const keel::f64 x = a.toScalar();
@@ -32,8 +32,10 @@ numkit::Value sumOpts(const numkit::Value &base, keel::ArrayRef<numkit::Value> o
     return numkit::Value::scalar(acc, mr);
 }
 
-void multiFs(keel::MutArrayRef<numkit::Value> outs, const numkit::Value &tag,
-             const numkit::FsContext *fs, keel::Allocator *mr)
+void multiFs(const numkit::Value &tag,
+             const numkit::FsContext *fs,
+             keel::MutArrayRef<numkit::Value> outs,
+             keel::Allocator *mr)
 {
     const auto &activeFs = fs ? *fs : numkit::FsContext::defaultNative();
     auto rp = activeFs.resolvePath(tag.toString().as_ref());
@@ -41,8 +43,10 @@ void multiFs(keel::MutArrayRef<numkit::Value> outs, const numkit::Value &tag,
     if (outs.size() >= 2u) outs[1] = numkit::Value::scalar(rp.fs ? 1.0 : 0.0, mr);
 }
 
-void multiOpts(keel::MutArrayRef<numkit::Value> outs, const numkit::Value &a,
-               keel::ArrayRef<numkit::Value> opts, keel::Allocator *mr)
+void multiOpts(const numkit::Value &a,
+               keel::ArrayRef<numkit::Value> opts,
+               keel::MutArrayRef<numkit::Value> outs,
+               keel::Allocator *mr)
 {
     keel::f64 acc = a.toScalar();
     for (const auto &v : opts) acc += v.toScalar();
@@ -50,10 +54,10 @@ void multiOpts(keel::MutArrayRef<numkit::Value> outs, const numkit::Value &a,
     if (outs.size() >= 2u) outs[1] = numkit::Value::scalar(keel::as<keel::f64>(opts.size()), mr);
 }
 
-void sum8(keel::MutArrayRef<numkit::Value> outs,
-          const numkit::Value &v0, const numkit::Value &v1, const numkit::Value &v2,
+void sum8(const numkit::Value &v0, const numkit::Value &v1, const numkit::Value &v2,
           const numkit::Value &v3, const numkit::Value &v4, const numkit::Value &v5,
-          const numkit::Value &v6, const numkit::Value &v7, keel::Allocator *mr)
+          const numkit::Value &v6, const numkit::Value &v7,
+          keel::MutArrayRef<numkit::Value> outs, keel::Allocator *mr)
 {
     const keel::f64 s = v0.toScalar() + (v1.isUnset() ? 0.0 : v1.toScalar())
                       + (v2.isUnset() ? 0.0 : v2.toScalar())
@@ -66,10 +70,10 @@ void sum8(keel::MutArrayRef<numkit::Value> outs,
     if (outs.size() >= 2u) outs[1] = numkit::Value::scalar(8.0, mr);
 }
 
-void sum8(keel::MutArrayRef<numkit::Value> outs,
-          const numkit::Value &v0, const numkit::Value &v1, const numkit::Value &v2,
+void sum8(const numkit::Value &v0, const numkit::Value &v1, const numkit::Value &v2,
           const numkit::Value &v3, const numkit::Value &v4, const numkit::Value &v5,
-          const numkit::Value &v6, keel::Allocator *mr)
+          const numkit::Value &v6,
+          keel::MutArrayRef<numkit::Value> outs, keel::Allocator *mr)
 {
     outs[0] = numkit::Value::scalar(0.0, mr);
     (void)v0; (void)v1; (void)v2; (void)v3; (void)v4; (void)v5; (void)v6;
