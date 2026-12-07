@@ -12,6 +12,16 @@
 
 namespace numkit::sys {
 
+const FsContext &FsContext::defaultNative()
+{
+    static const FsContext sNative = []() {
+        FsContext ctx;
+        ctx.registerVirtualFS(keel::make_unique<NativeFS>());
+        return ctx;
+    }();
+    return sNative;
+}
+
 // ── Registry ──────────────────────────────────────────────────
 
 void FsContext::registerVirtualFS(keel::UniquePtr<VirtualFS> fs)

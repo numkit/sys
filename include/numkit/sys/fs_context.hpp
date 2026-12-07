@@ -19,6 +19,8 @@ namespace numkit::sys {
 class FsContext
 {
 public:
+    static const FsContext &defaultNative();
+
     void registerVirtualFS(keel::UniquePtr<VirtualFS> fs);
     VirtualFS *findVirtualFS(keel::StringRef name) const;
 

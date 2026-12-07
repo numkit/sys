@@ -43,7 +43,28 @@ class PluginContext;
 class Environment;
 struct CallContext;
 
-// Signature of external functions registered into the engine
+// Signature of pure stateless builtin function pointers registered into the engine.
+// Capturing lambdas are intentionally disallowed at registration time.
+using BuiltinFn = void (*)(keel::ArrayRef<Value> args,
+                           keel::usize nargout,
+                           keel::MutArrayRef<Value> outs,
+                           CallContext &ctx);
+
+struct BuiltinEntry {
+    const char *name;
+    BuiltinFn   fn;
+};
+
+using OpaqueFnPtr = void (*)();
+
+using HostCallbackFn = void (*)(OpaqueFnPtr fnPtr,
+                                void *userData,
+                                keel::ArrayRef<Value> args,
+                                keel::usize nargout,
+                                keel::MutArrayRef<Value> outs,
+                                CallContext &ctx);
+
+// Type-erased runtime callable returned by findExternal() / resolve().
 using ExternalFunc = keel::SmallFunction<void(keel::ArrayRef<Value> args,
                                               keel::usize nargout,
                                               keel::MutArrayRef<Value> outs,
@@ -55,8 +76,19 @@ class PluginContext {
 public:
     virtual ~PluginContext() = default;
     virtual keel::Allocator *allocator() const noexcept = 0;
-    virtual void registerFunction(keel::StringRef ns, keel::StringRef name, ExternalFunc func) = 0;
-    virtual void registerFunction(keel::StringRef name, ExternalFunc func) = 0;
+    virtual void registerFunction(keel::StringRef ns, keel::StringRef name, BuiltinFn fn) = 0;
+    virtual void registerFunction(keel::StringRef name, BuiltinFn fn) = 0;
+    void registerFunctions(keel::StringRef ns, keel::ArrayRef<BuiltinEntry> entries) {
+        for (const auto &e : entries)
+            registerFunction(ns, e.name, e.fn);
+    }
+    void registerFunctions(keel::ArrayRef<BuiltinEntry> entries) {
+        for (const auto &e : entries)
+            registerFunction(e.name, e.fn);
+    }
+    virtual void registerHostCallback(keel::StringRef ns, keel::StringRef name,
+                                      HostCallbackFn fn, OpaqueFnPtr targetFn,
+                                      void *userData) = 0;
     virtual Value callFunctionHandle(const Value &handle, keel::ArrayRef<Value> args, Environment *env = nullptr) {
         (void)handle; (void)args; (void)env;
         return Value();
@@ -72,6 +104,7 @@ public:
     }
 
     virtual ops::RngContext &rng() = 0;
+    virtual const FsContext *fsContextPtr() const noexcept { return nullptr; }
     virtual FsContext::ResolvedPath resolvePath(keel::StringRef userPath) const = 0;
     virtual void registerBuiltinMSource(keel::StringRef src) { (void)src; }
     virtual const ExternalFunc *findExternal(keel::StringRef name, const Environment *env = nullptr) const {

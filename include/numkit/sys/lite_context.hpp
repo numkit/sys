@@ -35,6 +35,7 @@ public:
         , classes_(alloc_)
         , callerVars_(alloc_)
     {
+        fs_.registerVirtualFS(keel::make_unique<NativeFS>());
     }
 
     ~LitePluginContext() override = default;
@@ -48,28 +49,30 @@ public:
 
     keel::Allocator *allocator() const noexcept override { return alloc_; }
 
-    void registerFunction(keel::StringRef ns, keel::StringRef name, ExternalFunc func) override
+    void registerFunction(keel::StringRef ns, keel::StringRef name, BuiltinFn fn) override
     {
-        if (name.empty() || !func) return;
-        auto wrapped = keel::make_arc_in<ExternalFunc>(alloc_, wrapWithSelf(keel::move(func)));
-        if (!ns.empty()) {
-            qualifiedFuncs_.put(keel::format_alloc(alloc_, "{}.{}", ns, name), wrapped);
-            keel::usize dot = ns.find('.');
-            if (dot != keel::kInvalidIndex) {
-                keel::StringRef topNs = ns.substr(0, dot);
-                if (!topNs.empty()) {
-                    qualifiedFuncs_.put(keel::format_alloc(alloc_, "{}.{}", topNs, name), wrapped);
-                }
-            }
-        }
-        bareFuncs_.put(keel::String(name, alloc_), keel::move(wrapped));
+        if (name.empty() || !fn) return;
+        registerDynamicInternal_(ns, name, ExternalFunc(fn));
     }
 
-    void registerFunction(keel::StringRef name, ExternalFunc func) override
+    void registerFunction(keel::StringRef name, BuiltinFn fn) override
     {
-        if (name.empty() || !func) return;
-        auto wrapped = keel::make_arc_in<ExternalFunc>(alloc_, wrapWithSelf(keel::move(func)));
-        bareFuncs_.put(keel::String(name, alloc_), keel::move(wrapped));
+        if (name.empty() || !fn) return;
+        registerDynamicInternal_("", name, ExternalFunc(fn));
+    }
+
+    void registerHostCallback(keel::StringRef ns, keel::StringRef name,
+                              HostCallbackFn fn, OpaqueFnPtr targetFn,
+                              void *userData) override
+    {
+        if (name.empty() || !fn) return;
+        ExternalFunc cb([fn, targetFn, userData](keel::ArrayRef<Value> args,
+                                               keel::usize nargout,
+                                               keel::MutArrayRef<Value> outs,
+                                               CallContext &ctx) {
+            fn(targetFn, userData, args, nargout, outs, ctx);
+        }, alloc_);
+        registerDynamicInternal_(ns, name, keel::move(cb));
     }
 
     Value callFunctionHandle(const Value &handle, keel::ArrayRef<Value> args, Environment * /*env*/) override
@@ -114,6 +117,16 @@ public:
         return *rng_;
     }
 
+    const FsContext *fsContextPtr() const noexcept override
+    {
+        return &fs_;
+    }
+
+    FsContext &fsContext() noexcept
+    {
+        return fs_;
+    }
+
     FsContext::ResolvedPath resolvePath(keel::StringRef userPath) const override
     {
         return fs_.resolvePath(userPath);
@@ -134,15 +147,16 @@ public:
         classes_.put(className.clone(alloc_), keel::make_unique_in<BuiltinClass>(alloc_, keel::move(cls)));
         if (hasCtor && !bareFuncs_.contains(className)) {
             keel::StringRef nameRef = className;
-            registerFunction(nameRef, [this, cname = keel::move(className)](keel::ArrayRef<Value> args,
-                                                                            keel::usize /*nargout*/,
-                                                                            keel::MutArrayRef<Value> outs,
-                                                                            CallContext &ctx) {
-                const BuiltinClass *c = this->findClass(cname);
-                if (c && c->construct && !outs.empty()) {
-                    outs[0] = c->construct(args, ctx);
-                }
-            });
+            registerDynamicInternal_("", nameRef, ExternalFunc(
+                [this, cname = keel::move(className)](keel::ArrayRef<Value> args,
+                                                      keel::usize /*nargout*/,
+                                                      keel::MutArrayRef<Value> outs,
+                                                      CallContext &ctx) {
+                    const BuiltinClass *c = this->findClass(cname);
+                    if (c && c->construct && !outs.empty()) {
+                        outs[0] = c->construct(args, ctx);
+                    }
+                }, alloc_));
         }
     }
 
@@ -247,6 +261,22 @@ public:
     }
 
 private:
+    void registerDynamicInternal_(keel::StringRef ns, keel::StringRef name, ExternalFunc func)
+    {
+        auto wrapped = keel::make_arc_in<ExternalFunc>(alloc_, wrapWithSelf(keel::move(func)));
+        if (!ns.empty()) {
+            qualifiedFuncs_.put(keel::format_alloc(alloc_, "{}.{}", ns, name), wrapped);
+            keel::usize dot = ns.find('.');
+            if (dot != keel::kInvalidIndex) {
+                keel::StringRef topNs = ns.substr(0, dot);
+                if (!topNs.empty()) {
+                    qualifiedFuncs_.put(keel::format_alloc(alloc_, "{}.{}", topNs, name), wrapped);
+                }
+            }
+        }
+        bareFuncs_.put(keel::String(name, alloc_), keel::move(wrapped));
+    }
+
     ExternalFunc wrapWithSelf(ExternalFunc func)
     {
         return ExternalFunc([this, fn = keel::move(func)](keel::ArrayRef<Value> args,
