@@ -50,6 +50,38 @@ void multiOpts(keel::MutArrayRef<numkit::Value> outs, const numkit::Value &a,
     if (outs.size() >= 2u) outs[1] = numkit::Value::scalar(keel::as<keel::f64>(opts.size()), mr);
 }
 
+void sum8(keel::MutArrayRef<numkit::Value> outs,
+          const numkit::Value &v0, const numkit::Value &v1, const numkit::Value &v2,
+          const numkit::Value &v3, const numkit::Value &v4, const numkit::Value &v5,
+          const numkit::Value &v6, const numkit::Value &v7, keel::Allocator *mr)
+{
+    const keel::f64 s = v0.toScalar() + (v1.isUnset() ? 0.0 : v1.toScalar())
+                      + (v2.isUnset() ? 0.0 : v2.toScalar())
+                      + (v3.isUnset() ? 0.0 : v3.toScalar())
+                      + (v4.isUnset() ? 0.0 : v4.toScalar())
+                      + (v5.isUnset() ? 0.0 : v5.toScalar())
+                      + (v6.isUnset() ? 0.0 : v6.toScalar())
+                      + (v7.isUnset() ? 0.0 : v7.toScalar());
+    outs[0] = numkit::Value::scalar(s, mr);
+    if (outs.size() >= 2u) outs[1] = numkit::Value::scalar(8.0, mr);
+}
+
+void sum8(keel::MutArrayRef<numkit::Value> outs,
+          const numkit::Value &v0, const numkit::Value &v1, const numkit::Value &v2,
+          const numkit::Value &v3, const numkit::Value &v4, const numkit::Value &v5,
+          const numkit::Value &v6, keel::Allocator *mr)
+{
+    outs[0] = numkit::Value::scalar(0.0, mr);
+    (void)v0; (void)v1; (void)v2; (void)v3; (void)v4; (void)v5; (void)v6;
+}
+
+numkit::Value withPluginCtx(const numkit::Value &x, numkit::PluginContext *pctx,
+                            keel::Allocator *mr)
+{
+    const keel::f64 flag = (pctx && pctx->allocator() != nullptr) ? 100.0 : 0.0;
+    return numkit::Value::scalar(x.toScalar() + flag, mr);
+}
+
 } // namespace
 
 TEST(LitePluginContextTest, RegisterResolveAndInvoke)
@@ -84,11 +116,13 @@ TEST(LitePluginContextTest, SysBindVariantsAndDefaultNativeFs)
 
     numkit::sys::LitePluginContext ctx;
     constexpr numkit::BuiltinEntry entries[] = {
-        {"addOpt", &numkit::sys::bind<&addOpt, "addOpt", 1u>},
-        {"sumAndDiff", &numkit::sys::bindMulti<"sumAndDiff", 2u, 2u, 2u, &sumAndDiff>},
-        {"sumOpts", &numkit::sys::bind<&sumOpts, "sumOpts", 1u>},
-        {"multiFs", &numkit::sys::bindMultiFs<"multiFs", 1u, 1u, 2u, &multiFs>},
-        {"multiOpts", &numkit::sys::bindMultiOpts<"multiOpts", 1u, 2u, &multiOpts>},
+        numkit::sys::entry<"addOpt", &addOpt, 1u>(),
+        numkit::sys::entryMulti<"sumAndDiff", 2u, 2u, 2u, &sumAndDiff>(),
+        numkit::sys::entry<"sumOpts", &sumOpts, 1u>(),
+        numkit::sys::entryMultiFs<"multiFs", 1u, 1u, 2u, &multiFs>(),
+        numkit::sys::entryMultiOpts<"multiOpts", 1u, 2u, &multiOpts>(),
+        numkit::sys::entryMulti<"sum8", 1u, 8u, 2u, &sum8>(),
+        numkit::sys::entry<"withPluginCtx", &withPluginCtx, 1u>(),
     };
     ctx.registerFunctions("demo", keel::ArrayRef<numkit::BuiltinEntry>(entries));
 
@@ -118,4 +152,15 @@ TEST(LitePluginContextTest, SysBindVariantsAndDefaultNativeFs)
                        2, keel::MutArrayRef<numkit::Value>(out, 2));
     EXPECT_DOUBLE_EQ(out[0].toScalar(), 6.0);
     EXPECT_DOUBLE_EQ(out[1].toScalar(), 2.0);
+
+    numkit::Value args8[8];
+    for (keel::usize i = 0u; i < 8u; ++i) args8[i] = numkit::Value::scalar(keel::as<keel::f64>(i + 1u));
+    ctx.invokeResolved(ctx.resolve("demo", "sum8"), keel::ArrayRef<numkit::Value>(args8, 8),
+                       2, keel::MutArrayRef<numkit::Value>(out, 2));
+    EXPECT_DOUBLE_EQ(out[0].toScalar(), 36.0);
+    EXPECT_DOUBLE_EQ(out[1].toScalar(), 8.0);
+
+    ctx.invokeResolved(ctx.resolve("demo", "withPluginCtx"), keel::ArrayRef<numkit::Value>(args1, 1),
+                       1, keel::MutArrayRef<numkit::Value>(out, 1));
+    EXPECT_DOUBLE_EQ(out[0].toScalar(), 105.0);
 }
