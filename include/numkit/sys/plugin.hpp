@@ -199,6 +199,34 @@ public:
     // toolbox/plugin loops. Throws numkit::Error when cancelled or timed out.
     virtual void checkCancelled() const {}
     virtual bool isCancelRequested() const noexcept { return false; }
+
+    static void requireContext(PluginContext *ctx,
+                               keel::StringRef callerName,
+                               keel::Allocator *&mr)
+    {
+        if (!ctx) {
+            throw Error(keel::format_small<192>(
+                            "{}: null PluginContext for handle dispatch", callerName).c_str(),
+                        0, 0, callerName, "",
+                        keel::format_small<96>("numkit:{}:nullContext", callerName));
+        }
+        if (!mr) mr = ctx->allocator();
+    }
+
+    static void requireFuncHandle(const Value &fn,
+                                  PluginContext *ctx,
+                                  keel::StringRef callerName,
+                                  keel::Allocator *&mr,
+                                  keel::StringRef badFnTag = "fnType")
+    {
+        requireContext(ctx, callerName, mr);
+        if (!fn.isFuncHandle()) {
+            throw Error(keel::format_small<192>(
+                            "{}: 1st argument must be a function handle", callerName).c_str(),
+                        0, 0, callerName, "",
+                        keel::format_small<96>("numkit:{}:{}", callerName, badFnTag));
+        }
+    }
 };
 
 struct CallContext
