@@ -97,6 +97,72 @@ public:
         (void)handle; (void)args; (void)nargout; (void)env;
         return keel::Array<Value>(allocator());
     }
+    keel::Array<Value> callFunctionHandleWithExtra(const Value &handle,
+                                                   const Value &firstArg,
+                                                   keel::ArrayRef<Value> extraArgs,
+                                                   keel::usize nargout = 1u,
+                                                   Environment *env = nullptr)
+    {
+        if (extraArgs.empty()) {
+            return callFunctionHandleMulti(handle, keel::ArrayRef<Value>(&firstArg, 1u), nargout, env);
+        }
+        keel::Array<Value> args(allocator());
+        args.reserve(1u + extraArgs.size());
+        args.push_back(firstArg);
+        for (keel::usize i = 0u; i < extraArgs.size(); ++i) {
+            args.push_back(extraArgs[i]);
+        }
+        return callFunctionHandleMulti(handle, args.as_ref(), nargout, env);
+    }
+    keel::f64 callFunctionHandleRealScalar(const Value &handle,
+                                           keel::ArrayRef<keel::f64> x,
+                                           keel::usize shapeRows,
+                                           keel::usize shapeCols,
+                                           keel::ArrayRef<Value> extraArgs,
+                                           keel::StringRef callerName = "evalfn",
+                                           Environment *env = nullptr)
+    {
+        Value xVal;
+        if (x.size() == 1u && shapeRows == 1u && shapeCols == 1u) {
+            xVal = Value::scalar(x[0], allocator());
+        } else {
+            xVal = Value::matrixUninit(shapeRows, shapeCols, ValueType::DOUBLE, allocator());
+            if (!x.empty()) {
+                keel::mem_copy(xVal.doubleDataMut(), x.data(), x.size() * sizeof(keel::f64));
+            }
+        }
+        const auto outs = callFunctionHandleWithExtra(handle, xVal, extraArgs, 1u, env);
+        if (outs.empty() || !outs[0].isNumeric() || outs[0].isComplex()) {
+            throw Error(keel::format_small<192>(
+                "{}: objective function must return a real numeric scalar.", callerName).c_str());
+        }
+        return outs[0].toScalar();
+    }
+    void callFunctionHandleInto(const Value &handle,
+                                keel::ArrayRef<Value> args,
+                                keel::ArrayRef<Value> extraArgs,
+                                keel::MutArrayRef<Value> outs,
+                                Environment *env = nullptr)
+    {
+        keel::Array<Value> res;
+        if (extraArgs.empty()) {
+            res = callFunctionHandleMulti(handle, args, outs.size(), env);
+        } else {
+            keel::Array<Value> full(allocator());
+            full.reserve(args.size() + extraArgs.size());
+            for (keel::usize i = 0u; i < args.size(); ++i) {
+                full.push_back(args[i]);
+            }
+            for (keel::usize i = 0u; i < extraArgs.size(); ++i) {
+                full.push_back(extraArgs[i]);
+            }
+            res = callFunctionHandleMulti(handle, full.as_ref(), outs.size(), env);
+        }
+        const keel::usize n = keel::min(outs.size(), res.size());
+        for (keel::usize i = 0u; i < n; ++i) {
+            outs[i] = keel::move(res[i]);
+        }
+    }
     virtual keel::u32 abiVersion() const noexcept { return NUMKIT_PLUGIN_ABI_VERSION; }
 
     virtual sys::ProcessResult runProcess(keel::StringRef command) {
