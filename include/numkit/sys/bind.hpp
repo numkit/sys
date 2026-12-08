@@ -155,7 +155,7 @@ void callMultiTail(keel::ArrayRef<Value> opts, const FsContext *fs, ops::RngCont
     }
 }
 
-template <auto Fn, typename Traits, keel::usize... Is>
+template <auto Fn, typename Traits, bool ZeroOutEmpty = false, keel::usize... Is>
 void invokeBound(keel::ArrayRef<Value> args, keel::usize nargout,
                  keel::MutArrayRef<Value> outs, CallContext &ctx, IdxSeq<Is...>)
 {
@@ -167,7 +167,7 @@ void invokeBound(keel::ArrayRef<Value> args, keel::usize nargout,
         (Traits::kHasOpts && args.size() > Traits::kFixedArity) ? args.slice(Traits::kFixedArity) : keel::ArrayRef<Value>{};
 
     if constexpr (Traits::kHasMultiOut) {
-        const keel::usize want = (nargout == 0u) ? 1u : nargout;
+        const keel::usize want = (nargout == 0u) ? (ZeroOutEmpty ? 0u : 1u) : nargout;
         keel::MutArrayRef<Value> outSlice(outs.data(), keel::min(want, outs.size()));
         callMultiTail<Fn, Traits>(opts, fs, rng, pctx, outSlice, mr, argOrUnset(args, Is)...);
     } else if constexpr (keel::IsSame<typename Traits::ReturnType, Value>) {
@@ -195,7 +195,7 @@ using MultiFnPtr = typename MultiFnSig<MakeIdxSeq<MaxArgs>, Ctx, HasOpts>::Type;
 
 // ── Stateless BuiltinFn wrappers (Name-first template parameter order) ──────
 
-template <FixedName Name, auto Fn, keel::usize MinArgs = detail::kAutoArity, keel::usize MaxOuts = detail::kAutoArity>
+template <FixedName Name, auto Fn, keel::usize MinArgs = detail::kAutoArity, keel::usize MaxOuts = detail::kAutoArity, bool ZeroOutEmpty = false>
 void bind(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx)
 {
     using Traits = detail::FnTraits<decltype(Fn)>;
@@ -207,7 +207,7 @@ void bind(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef<Val
     else argcheck::checkNargin(args.size(), kMin, Traits::kFixedArity, Name.ref());
     argcheck::checkNargout(nargout, kMaxOuts, Name.ref());
 
-    detail::invokeBound<Fn, Traits>(args, nargout, outs, ctx, detail::MakeIdxSeq<Traits::kFixedArity>{});
+    detail::invokeBound<Fn, Traits, ZeroOutEmpty>(args, nargout, outs, ctx, detail::MakeIdxSeq<Traits::kFixedArity>{});
 }
 
 template <FixedName Name, keel::usize MinArgs, keel::usize MaxArgs, keel::usize MaxOuts, detail::MultiFnPtr<MaxArgs, CtxKind::None, false> Fn>
@@ -240,11 +240,11 @@ void bindMultiOptsRng(keel::ArrayRef<Value> args, keel::usize nargout, keel::Mut
 template <FixedName Name, keel::usize MinArgs, keel::usize FixedArgs, keel::usize MaxOuts, detail::MultiFnPtr<FixedArgs, CtxKind::Rng, true> Fn>
 void bindMultiOptsRng(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx) { bind<Name, Fn, MinArgs, MaxOuts>(args, nargout, outs, ctx); }
 
-template <FixedName Name, keel::usize FixedArgs, keel::usize MaxOuts, detail::MultiFnPtr<FixedArgs, CtxKind::Plugin, true> Fn>
-void bindMultiOptsCtx(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx) { bind<Name, Fn, FixedArgs, MaxOuts>(args, nargout, outs, ctx); }
+template <FixedName Name, keel::usize FixedArgs, keel::usize MaxOuts, detail::MultiFnPtr<FixedArgs, CtxKind::Plugin, true> Fn, bool ZeroOutEmpty = false>
+void bindMultiOptsCtx(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx) { bind<Name, Fn, FixedArgs, MaxOuts, ZeroOutEmpty>(args, nargout, outs, ctx); }
 
-template <FixedName Name, keel::usize MinArgs, keel::usize FixedArgs, keel::usize MaxOuts, detail::MultiFnPtr<FixedArgs, CtxKind::Plugin, true> Fn>
-void bindMultiOptsCtx(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx) { bind<Name, Fn, MinArgs, MaxOuts>(args, nargout, outs, ctx); }
+template <FixedName Name, keel::usize MinArgs, keel::usize FixedArgs, keel::usize MaxOuts, detail::MultiFnPtr<FixedArgs, CtxKind::Plugin, true> Fn, bool ZeroOutEmpty = false>
+void bindMultiOptsCtx(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx) { bind<Name, Fn, MinArgs, MaxOuts, ZeroOutEmpty>(args, nargout, outs, ctx); }
 
 // ── Single-name constexpr BuiltinEntry table builders ───────────────────────
 
@@ -281,10 +281,10 @@ template <FixedName Name, keel::usize FixedArgs, keel::usize MaxOuts, detail::Mu
 template <FixedName Name, keel::usize MinArgs, keel::usize FixedArgs, keel::usize MaxOuts, detail::MultiFnPtr<FixedArgs, CtxKind::Rng, true> Fn>
 [[nodiscard]] consteval BuiltinEntry entryMultiOptsRng() noexcept { return {detail::kNameStorage<Name>.c_str(), &bindMultiOptsRng<Name, MinArgs, FixedArgs, MaxOuts, Fn>}; }
 
-template <FixedName Name, keel::usize FixedArgs, keel::usize MaxOuts, detail::MultiFnPtr<FixedArgs, CtxKind::Plugin, true> Fn>
-[[nodiscard]] consteval BuiltinEntry entryMultiOptsCtx() noexcept { return {detail::kNameStorage<Name>.c_str(), &bindMultiOptsCtx<Name, FixedArgs, MaxOuts, Fn>}; }
+template <FixedName Name, keel::usize FixedArgs, keel::usize MaxOuts, detail::MultiFnPtr<FixedArgs, CtxKind::Plugin, true> Fn, bool ZeroOutEmpty = false>
+[[nodiscard]] consteval BuiltinEntry entryMultiOptsCtx() noexcept { return {detail::kNameStorage<Name>.c_str(), &bindMultiOptsCtx<Name, FixedArgs, MaxOuts, Fn, ZeroOutEmpty>}; }
 
-template <FixedName Name, keel::usize MinArgs, keel::usize FixedArgs, keel::usize MaxOuts, detail::MultiFnPtr<FixedArgs, CtxKind::Plugin, true> Fn>
-[[nodiscard]] consteval BuiltinEntry entryMultiOptsCtx() noexcept { return {detail::kNameStorage<Name>.c_str(), &bindMultiOptsCtx<Name, MinArgs, FixedArgs, MaxOuts, Fn>}; }
+template <FixedName Name, keel::usize MinArgs, keel::usize FixedArgs, keel::usize MaxOuts, detail::MultiFnPtr<FixedArgs, CtxKind::Plugin, true> Fn, bool ZeroOutEmpty = false>
+[[nodiscard]] consteval BuiltinEntry entryMultiOptsCtx() noexcept { return {detail::kNameStorage<Name>.c_str(), &bindMultiOptsCtx<Name, MinArgs, FixedArgs, MaxOuts, Fn, ZeroOutEmpty>}; }
 
 } // namespace numkit::sys
