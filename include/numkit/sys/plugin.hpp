@@ -37,7 +37,8 @@
 
 namespace numkit {
 
-namespace ops { class RngContext; }
+namespace sys { class RngContext; }
+using sys::RngContext;
 
 class PluginContext;
 class Environment;
@@ -169,7 +170,7 @@ public:
         return sys::runProcess(command, allocator());
     }
 
-    virtual ops::RngContext &rng() = 0;
+    virtual sys::RngContext &rng() = 0;
     virtual const FsContext *fsContextPtr() const noexcept { return nullptr; }
     virtual FsContext::ResolvedPath resolvePath(keel::StringRef userPath) const = 0;
     virtual void registerBuiltinMSource(keel::StringRef src) { (void)src; }

@@ -1,4 +1,4 @@
-// ops/include/numkit/ops/deflate.hpp
+// include/numkit/sys/deflate.hpp
 //
 // In-tree RFC 1951 Deflate/Inflate, RFC 1950 ZLIB wrapper, and
 // CRC-32 / Adler-32 checksums. Zero external dependencies.
@@ -10,7 +10,7 @@
 #include <keel/array.h>
 #include <keel/core.h>
 
-namespace numkit::ops {
+namespace numkit::sys {
 
 /// Compute IEEE 802.3 CRC-32 (used by PNG chunks).
 keel::u32 crc32(const keel::u8 *data, keel::usize len);
@@ -60,4 +60,4 @@ keel::Array<keel::u8> zlibCompress(const keel::u8 *src, keel::usize len,
                                    keel::i32 level = 6,
                                    keel::Allocator *alloc = nullptr);
 
-} // namespace numkit::ops
+} // namespace numkit::sys

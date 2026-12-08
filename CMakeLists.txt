@@ -5,6 +5,8 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
+option(NUMKIT_WITH_SIMD "Enable Google Highway SIMD acceleration" ON)
+option(NUMKIT_WITH_THREADS "Enable multi-threaded parallel execution" ON)
 option(NUMKIT_BUILD_TESTS "Build GoogleTest suite" ON)
 option(NUMKIT_SYS_BUILD_TESTS "Build GoogleTest suite for numkit/sys" ${NUMKIT_BUILD_TESTS})
 
@@ -44,12 +46,57 @@ if(NOT TARGET keel::compress)
     FetchContent_MakeAvailable(keel_compress)
 endif()
 
+if(NOT TARGET keel::random)
+    find_package(keel_random QUIET CONFIG)
+    if(TARGET keel::keel_random AND NOT TARGET keel::random)
+        add_library(keel::random ALIAS keel::keel_random)
+    endif()
+endif()
+if(NOT TARGET keel::random)
+    set(KEEL_RANDOM_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../../keelcpp/random/CMakeLists.txt" AND NOT DEFINED FETCHCONTENT_SOURCE_DIR_KEEL_RANDOM)
+        set(FETCHCONTENT_SOURCE_DIR_KEEL_RANDOM "${CMAKE_CURRENT_SOURCE_DIR}/../../../keelcpp/random" CACHE PATH "Local keel_random checkout")
+    elseif(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../keelcpp/random/CMakeLists.txt" AND NOT DEFINED FETCHCONTENT_SOURCE_DIR_KEEL_RANDOM)
+        set(FETCHCONTENT_SOURCE_DIR_KEEL_RANDOM "${CMAKE_CURRENT_SOURCE_DIR}/../../keelcpp/random" CACHE PATH "Local keel_random checkout")
+    endif()
+    FetchContent_Declare(
+        keel_random
+        GIT_REPOSITORY https://github.com/keelcpp/random.git
+        GIT_TAG        673ceff340d28326ac22392fcf129034411cde81
+    )
+    FetchContent_MakeAvailable(keel_random)
+endif()
+
+if(NOT TARGET keel::vmath)
+    find_package(keel_vmath QUIET CONFIG)
+    if(TARGET keel::keel_vmath AND NOT TARGET keel::vmath)
+        add_library(keel::vmath ALIAS keel::keel_vmath)
+    endif()
+endif()
+if(NOT TARGET keel::vmath)
+    set(KEEL_VMATH_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+    set(KEEL_VMATH_WITH_HIGHWAY ${NUMKIT_WITH_SIMD} CACHE BOOL "" FORCE)
+    set(KEEL_VMATH_WITH_THREADS ${NUMKIT_WITH_THREADS} CACHE BOOL "" FORCE)
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../../keelcpp/vmath/CMakeLists.txt" AND NOT DEFINED FETCHCONTENT_SOURCE_DIR_KEEL_VMATH)
+        set(FETCHCONTENT_SOURCE_DIR_KEEL_VMATH "${CMAKE_CURRENT_SOURCE_DIR}/../../../keelcpp/vmath" CACHE PATH "Local keel_vmath checkout")
+    elseif(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../keelcpp/vmath/CMakeLists.txt" AND NOT DEFINED FETCHCONTENT_SOURCE_DIR_KEEL_VMATH)
+        set(FETCHCONTENT_SOURCE_DIR_KEEL_VMATH "${CMAKE_CURRENT_SOURCE_DIR}/../../keelcpp/vmath" CACHE PATH "Local keel_vmath checkout")
+    endif()
+    FetchContent_Declare(
+        keel_vmath
+        GIT_REPOSITORY https://github.com/keelcpp/vmath.git
+        GIT_TAG        240d11d842aecc4d5c43bf21e99a021e90441bb3
+    )
+    FetchContent_MakeAvailable(keel_vmath)
+endif()
+
 set(NUMKIT_SYS_SOURCES
     src/vfs.cpp
     src/fs_context.cpp
     src/process.cpp
     src/toolchain.cpp
     src/deflate.cpp
+    src/rng.cpp
 )
 
 add_library(numkit_sys STATIC ${NUMKIT_SYS_SOURCES})
@@ -61,7 +108,17 @@ target_include_directories(numkit_sys PUBLIC
     $<INSTALL_INTERFACE:include>
 )
 
-target_link_libraries(numkit_sys PUBLIC numkit_value PRIVATE keel::compress)
+target_link_libraries(numkit_sys PUBLIC numkit_value keel::random keel::vmath PRIVATE keel::compress)
+
+if(NUMKIT_WITH_SIMD)
+    target_compile_definitions(numkit_sys PUBLIC NUMKIT_WITH_SIMD=1)
+endif()
+
+if(NUMKIT_WITH_THREADS)
+    find_package(Threads REQUIRED)
+    target_compile_definitions(numkit_sys PUBLIC NUMKIT_WITH_THREADS=1)
+    target_link_libraries(numkit_sys PUBLIC Threads::Threads)
+endif()
 
 if(MSVC)
     target_compile_options(numkit_sys PRIVATE /W4 /MP /bigobj)
@@ -122,6 +179,7 @@ if(NUMKIT_SYS_BUILD_TESTS AND NUMKIT_BUILD_TESTS)
         tests/process_test.cpp
         tests/vfs_test.cpp
         tests/lite_context_test.cpp
+        tests/rng_dispatch_test.cpp
     )
     target_link_libraries(numkit_sys_test PRIVATE numkit_sys GTest::gtest_main)
     add_test(NAME numkit_sys_test COMMAND numkit_sys_test)

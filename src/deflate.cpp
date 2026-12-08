@@ -1,6 +1,6 @@
-// ops/src/compression/deflate.cpp
+// src/deflate.cpp
 //
-// Thin PRIVATE adapter bridging numkit::ops compression primitives to keel::compress.
+// Thin PRIVATE adapter bridging numkit::sys compression primitives to keel::compress.
 
 #include <keel/core.h>
 #include <keel/ref.h>
@@ -11,7 +11,7 @@
 #include "keel/compress.h"
 
 
-namespace numkit::ops {
+namespace numkit::sys {
 
 namespace {
 
@@ -116,4 +116,4 @@ keel::Array<keel::u8> zlibCompress(const keel::u8 *src, keel::usize len, keel::i
     return keel::compress::zlib_compress(toRef(src, len), level, alloc);
 }
 
-} // namespace numkit::ops
+} // namespace numkit::sys

@@ -105,7 +105,7 @@ struct FnTraits<R (*)(Args...)>
     static constexpr keel::usize kCtxIdx = (kTotalArgs >= 2u + kOutSuffix) ? (kTotalArgs - 2u - kOutSuffix) : 0u;
     using CtxCand = typename SafeTypeAt<kCtxIdx, Args...>::Type;
     static constexpr bool kHasFs = (kTotalArgs >= 2u + kOutSuffix) && keel::IsSame<CtxCand, const FsContext *>;
-    static constexpr bool kHasRng = (kTotalArgs >= 2u + kOutSuffix) && keel::IsSame<CtxCand, ops::RngContext *>;
+    static constexpr bool kHasRng = (kTotalArgs >= 2u + kOutSuffix) && keel::IsSame<CtxCand, RngContext *>;
     static constexpr bool kHasPluginCtx = (kTotalArgs >= 2u + kOutSuffix) && keel::IsSame<CtxCand, PluginContext *>;
     static constexpr keel::usize kCtxCount = (kHasFs || kHasRng || kHasPluginCtx) ? 1u : 0u;
     static constexpr CtxKind kCtxKind = kHasFs ? CtxKind::Fs : (kHasRng ? CtxKind::Rng : (kHasPluginCtx ? CtxKind::Plugin : CtxKind::None));
@@ -121,7 +121,7 @@ struct FnTraits<R (*)(Args...)>
 };
 
 template <auto Fn, typename Traits, typename... Prefix>
-decltype(auto) callTail(keel::ArrayRef<Value> opts, const FsContext *fs, ops::RngContext *rng,
+decltype(auto) callTail(keel::ArrayRef<Value> opts, const FsContext *fs, RngContext *rng,
                         PluginContext *pctx, keel::Allocator *mr, Prefix &&... prefix)
 {
     if constexpr (Traits::kHasOpts) {
@@ -138,7 +138,7 @@ decltype(auto) callTail(keel::ArrayRef<Value> opts, const FsContext *fs, ops::Rn
 }
 
 template <auto Fn, typename Traits, typename... Prefix>
-void callMultiTail(keel::ArrayRef<Value> opts, const FsContext *fs, ops::RngContext *rng,
+void callMultiTail(keel::ArrayRef<Value> opts, const FsContext *fs, RngContext *rng,
                    PluginContext *pctx, keel::MutArrayRef<Value> outs, keel::Allocator *mr,
                    Prefix &&... prefix)
 {
@@ -161,7 +161,7 @@ void invokeBound(keel::ArrayRef<Value> args, keel::usize nargout,
 {
     keel::Allocator *mr = ctx.engine ? ctx.engine->allocator() : nullptr;
     const FsContext *fs = (Traits::kHasFs && ctx.engine) ? ctx.engine->fsContextPtr() : nullptr;
-    ops::RngContext *rng = (Traits::kHasRng && ctx.engine) ? &ctx.engine->rng() : nullptr;
+    RngContext *rng = (Traits::kHasRng && ctx.engine) ? &ctx.engine->rng() : nullptr;
     PluginContext *pctx = Traits::kHasPluginCtx ? ctx.engine : nullptr;
     const keel::ArrayRef<Value> opts =
         (Traits::kHasOpts && args.size() > Traits::kFixedArity) ? args.slice(Traits::kFixedArity) : keel::ArrayRef<Value>{};
@@ -181,11 +181,11 @@ void invokeBound(keel::ArrayRef<Value> args, keel::usize nargout,
 template <typename IdxSeqT, CtxKind Ctx, bool HasOpts> struct MultiFnSig;
 template <keel::usize... Is> struct MultiFnSig<IdxSeq<Is...>, CtxKind::None,   false> { using Type = void (*)(ValueArgT<Is>..., keel::MutArrayRef<Value>, keel::Allocator *); };
 template <keel::usize... Is> struct MultiFnSig<IdxSeq<Is...>, CtxKind::Fs,     false> { using Type = void (*)(ValueArgT<Is>..., const FsContext *, keel::MutArrayRef<Value>, keel::Allocator *); };
-template <keel::usize... Is> struct MultiFnSig<IdxSeq<Is...>, CtxKind::Rng,    false> { using Type = void (*)(ValueArgT<Is>..., ops::RngContext *, keel::MutArrayRef<Value>, keel::Allocator *); };
+template <keel::usize... Is> struct MultiFnSig<IdxSeq<Is...>, CtxKind::Rng,    false> { using Type = void (*)(ValueArgT<Is>..., RngContext *, keel::MutArrayRef<Value>, keel::Allocator *); };
 template <keel::usize... Is> struct MultiFnSig<IdxSeq<Is...>, CtxKind::Plugin, false> { using Type = void (*)(ValueArgT<Is>..., PluginContext *, keel::MutArrayRef<Value>, keel::Allocator *); };
 template <keel::usize... Is> struct MultiFnSig<IdxSeq<Is...>, CtxKind::None,   true>  { using Type = void (*)(ValueArgT<Is>..., keel::ArrayRef<Value>, keel::MutArrayRef<Value>, keel::Allocator *); };
 template <keel::usize... Is> struct MultiFnSig<IdxSeq<Is...>, CtxKind::Fs,     true>  { using Type = void (*)(ValueArgT<Is>..., keel::ArrayRef<Value>, const FsContext *, keel::MutArrayRef<Value>, keel::Allocator *); };
-template <keel::usize... Is> struct MultiFnSig<IdxSeq<Is...>, CtxKind::Rng,    true>  { using Type = void (*)(ValueArgT<Is>..., keel::ArrayRef<Value>, ops::RngContext *, keel::MutArrayRef<Value>, keel::Allocator *); };
+template <keel::usize... Is> struct MultiFnSig<IdxSeq<Is...>, CtxKind::Rng,    true>  { using Type = void (*)(ValueArgT<Is>..., keel::ArrayRef<Value>, RngContext *, keel::MutArrayRef<Value>, keel::Allocator *); };
 template <keel::usize... Is> struct MultiFnSig<IdxSeq<Is...>, CtxKind::Plugin, true>  { using Type = void (*)(ValueArgT<Is>..., keel::ArrayRef<Value>, PluginContext *, keel::MutArrayRef<Value>, keel::Allocator *); };
 
 template <keel::usize MaxArgs, CtxKind Ctx = CtxKind::None, bool HasOpts = false>

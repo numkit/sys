@@ -26,7 +26,7 @@ namespace numkit::sys {
 class LitePluginContext final : public PluginContext
 {
 public:
-    explicit LitePluginContext(ops::RngContext *rng = nullptr,
+    explicit LitePluginContext(sys::RngContext *rng = nullptr,
                                keel::Allocator *alloc = keel::default_allocator())
         : rng_(rng)
         , alloc_(alloc ? alloc : keel::default_allocator())
@@ -45,7 +45,7 @@ public:
     LitePluginContext(LitePluginContext &&) = delete;
     LitePluginContext &operator=(LitePluginContext &&) = delete;
 
-    void setRng(ops::RngContext *rng) noexcept { rng_ = rng; }
+    void setRng(sys::RngContext *rng) noexcept { rng_ = rng; }
 
     keel::Allocator *allocator() const noexcept override { return alloc_; }
 
@@ -109,7 +109,7 @@ public:
         return outs;
     }
 
-    ops::RngContext &rng() override
+    sys::RngContext &rng() override
     {
         if (!rng_) {
             throw keel::Exception("RngContext is not attached to this LitePluginContext");
@@ -289,7 +289,7 @@ private:
         }, alloc_);
     }
 
-    ops::RngContext *rng_;
+    sys::RngContext *rng_;
     keel::Allocator *alloc_;
     FsContext fs_;
     keel::HashMap<keel::String, keel::Arc<ExternalFunc>> qualifiedFuncs_;
