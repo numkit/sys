@@ -1,6 +1,7 @@
 // tests/lite_context_test.cpp
 #include <numkit/sys/bind.hpp>
 #include <numkit/sys/lite_context.hpp>
+#include <numkit/sys/rng_context.hpp>
 #include <gtest/gtest.h>
 
 namespace {
@@ -86,11 +87,44 @@ numkit::Value withPluginCtx(const numkit::Value &x, numkit::PluginContext *pctx,
     return numkit::Value::scalar(x.toScalar() + flag, mr);
 }
 
+numkit::Value overloadedHint(const numkit::Value &x, numkit::Value *hint, keel::Allocator *mr)
+{
+    return numkit::Value::scalar(x.toScalar() + (hint ? 10.0 : 0.0), mr);
+}
+
+numkit::Value overloadedHint(const numkit::Value &x, keel::Allocator *mr)
+{
+    return overloadedHint(x, nullptr, mr);
+}
+
+numkit::Value zeroFixedOpts(keel::ArrayRef<numkit::Value> opts, keel::Allocator *mr)
+{
+    return numkit::Value::scalar(keel::as<keel::f64>(opts.size()) + 42.0, mr);
+}
+
+numkit::Value overloadedRngOpts(keel::ArrayRef<numkit::Value> opts,
+                                numkit::RngContext *rng,
+                                keel::Allocator *mr)
+{
+    const keel::f64 bump = rng ? 1.0 : 0.0;
+    return numkit::Value::scalar(keel::as<keel::f64>(opts.size()) + bump, mr);
+}
+
+void rngMultiZeroOut(keel::ArrayRef<numkit::Value> opts,
+                     numkit::RngContext *,
+                     keel::MutArrayRef<numkit::Value> outs,
+                     keel::Allocator *mr)
+{
+    if (!outs.empty())
+        outs[0] = numkit::Value::scalar(keel::as<keel::f64>(opts.size()) + 99.0, mr);
+}
+
 } // namespace
 
 TEST(LitePluginContextTest, RegisterResolveAndInvoke)
 {
-    numkit::sys::LitePluginContext ctx;
+    numkit::sys::RngContext rngCtx;
+    numkit::sys::LitePluginContext ctx(&rngCtx);
     EXPECT_NE(ctx.allocator(), nullptr);
 
     ctx.registerFunction("demo", "add_two", [](keel::ArrayRef<numkit::Value> args,
@@ -118,7 +152,8 @@ TEST(LitePluginContextTest, SysBindVariantsAndDefaultNativeFs)
     auto rp = defFs.resolvePath("sample.wav");
     EXPECT_NE(rp.fs, nullptr);
 
-    numkit::sys::LitePluginContext ctx;
+    numkit::sys::RngContext rngCtx;
+    numkit::sys::LitePluginContext ctx(&rngCtx);
     constexpr numkit::BuiltinEntry entries[] = {
         numkit::sys::entry<"addOpt", &addOpt, 1u>(),
         numkit::sys::entryMulti<"sumAndDiff", 2u, 2u, 2u, &sumAndDiff>(),
@@ -167,4 +202,38 @@ TEST(LitePluginContextTest, SysBindVariantsAndDefaultNativeFs)
     ctx.invokeResolved(ctx.resolve("demo", "withPluginCtx"), keel::ArrayRef<numkit::Value>(args1, 1),
                        1, keel::MutArrayRef<numkit::Value>(out, 1));
     EXPECT_DOUBLE_EQ(out[0].toScalar(), 105.0);
+
+    constexpr numkit::BuiltinEntry wave2Entries[] = {
+        numkit::sys::entryHint<"overloadedHint", &overloadedHint>(),
+        numkit::sys::entryN<"addOptN", 1u, 2u, &addOpt>(),
+        numkit::sys::entryOpts<"zeroFixedOpts", 0u, &zeroFixedOpts>(),
+        numkit::sys::entryOptsRng<"overloadedRngOpts", 0u, &overloadedRngOpts>(),
+        numkit::sys::entryMultiOptsRng<"rngMultiZeroOut", 0u, 0u, 1u, &rngMultiZeroOut, true>(),
+    };
+    ctx.registerFunctions("wave2", keel::ArrayRef<numkit::BuiltinEntry>(wave2Entries));
+
+    ctx.invokeResolved(ctx.resolve("wave2", "overloadedHint"), keel::ArrayRef<numkit::Value>(args1, 1),
+                       1, keel::MutArrayRef<numkit::Value>(out, 1));
+    EXPECT_DOUBLE_EQ(out[0].toScalar(), 15.0);
+
+    ctx.invokeResolved(ctx.resolve("wave2", "addOptN"), keel::ArrayRef<numkit::Value>(args1, 1),
+                       1, keel::MutArrayRef<numkit::Value>(out, 1));
+    EXPECT_DOUBLE_EQ(out[0].toScalar(), 15.0);
+
+    ctx.invokeResolved(ctx.resolve("wave2", "zeroFixedOpts"), keel::ArrayRef<numkit::Value>{},
+                       1, keel::MutArrayRef<numkit::Value>(out, 1));
+    EXPECT_DOUBLE_EQ(out[0].toScalar(), 42.0);
+
+    ctx.invokeResolved(ctx.resolve("wave2", "overloadedRngOpts"), keel::ArrayRef<numkit::Value>(args2, 2),
+                       1, keel::MutArrayRef<numkit::Value>(out, 1));
+    EXPECT_DOUBLE_EQ(out[0].toScalar(), 3.0);
+
+    out[0] = numkit::Value::scalar(777.0);
+    ctx.invokeResolved(ctx.resolve("wave2", "rngMultiZeroOut"), keel::ArrayRef<numkit::Value>(args2, 2),
+                       0, keel::MutArrayRef<numkit::Value>(out, 1));
+    EXPECT_DOUBLE_EQ(out[0].toScalar(), 777.0);
+
+    ctx.invokeResolved(ctx.resolve("wave2", "rngMultiZeroOut"), keel::ArrayRef<numkit::Value>(args2, 2),
+                       1, keel::MutArrayRef<numkit::Value>(out, 1));
+    EXPECT_DOUBLE_EQ(out[0].toScalar(), 101.0);
 }
