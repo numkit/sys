@@ -15,8 +15,9 @@ Part of the **NumKit** modular runtime architecture (Layer 0.5 System).
 - **Process Execution (`numkit/sys/process.hpp`)**: Cross-platform process launcher with captured stdout/stderr, exit code reporting, and executable presence detection (`runProcess`, `isCommandAvailable`).
 - **Virtual Filesystem (`numkit/sys/vfs.hpp`)**: Unified filesystem abstraction supporting `NativeFS` (host OS via `keel/fs.h`) and `CallbackFS` (browser/WASM IndexedDB, custom virtual directories).
 - **Filesystem Context (`numkit/sys/fs_context.hpp`)**: Engine-agnostic filesystem session, script-origin tracking (`pushScriptOrigin`/`popScriptOrigin`), and path resolution.
-- **Plugin ABI & Boundary (`numkit/sys/plugin.hpp`)**: Host-to-plugin interface (`PluginContext`, `CallContext`, `NUMKIT_PLUGIN_ABI_VERSION`), dynamic module registration and lifecycle.
-- **Environment Handling (`numkit/sys/env.hpp`)**: Environment variable access (`NUMKIT_CWD`, `NUMKIT_FS`).
+- **Plugin ABI & Boundary (`numkit/sys/plugin.hpp`, `numkit/sys/bind.hpp`, `numkit/sys/lite_context.hpp`, `numkit/sys/host_hooks.hpp`)**: Host-to-plugin interface (`PluginContext`, `CallContext`, `NUMKIT_PLUGIN_ABI_VERSION`), compile-time binding adapters, and standalone test harness.
+- **Session RNG Context (`numkit/sys/rng_context.hpp`)**: Seedable MT19937 and legacy PRNG session state delegating to `keel::random`.
+- **Environment & Toolchain (`numkit/sys/env.hpp`, `numkit/sys/toolchain.hpp`)**: Environment variable access (`NUMKIT_CWD`, `NUMKIT_FS`) and native C++ compiler/toolchain resolution.
 
 ## Dependencies
 
