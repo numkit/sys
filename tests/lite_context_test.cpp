@@ -1,5 +1,6 @@
 // tests/lite_context_test.cpp
 #include <numkit/sys/bind.hpp>
+#include <numkit/sys/crypto.hpp>
 #include <numkit/sys/lite_context.hpp>
 #include <numkit/sys/rng_context.hpp>
 #include <gtest/gtest.h>
@@ -236,4 +237,48 @@ TEST(LitePluginContextTest, SysBindVariantsAndDefaultNativeFs)
     ctx.invokeResolved(ctx.resolve("wave2", "rngMultiZeroOut"), keel::ArrayRef<numkit::Value>(args2, 2),
                        1, keel::MutArrayRef<numkit::Value>(out, 1));
     EXPECT_DOUBLE_EQ(out[0].toScalar(), 101.0);
+}
+
+TEST(LitePluginContextTest, RegisterCryptoBuiltins)
+{
+    numkit::sys::RngContext rngCtx;
+    numkit::sys::LitePluginContext ctx(&rngCtx);
+    numkit::sys::registerCryptoBuiltins(ctx);
+
+    EXPECT_NE(ctx.findClass("java.security.MessageDigest"), nullptr);
+    const auto *getInst = ctx.resolve("", "java.security.MessageDigest.getInstance");
+    const auto *isEq = ctx.resolve("", "java.security.MessageDigest.isEqual");
+    ASSERT_NE(getInst, nullptr);
+    ASSERT_NE(isEq, nullptr);
+
+    numkit::Value alg = numkit::Value::fromString("SHA-256");
+    numkit::Value md;
+    ctx.invokeResolved(getInst, keel::ArrayRef<numkit::Value>(&alg, 1u), 1u,
+                       keel::MutArrayRef<numkit::Value>(&md, 1u));
+    ASSERT_TRUE(md.isObject());
+
+    const auto *cls = ctx.findClass("java.security.MessageDigest");
+    ASSERT_NE(cls, nullptr);
+    const auto *digestMethod = cls->methods.get("digest");
+    ASSERT_NE(digestMethod, nullptr);
+
+    numkit::Value msg = numkit::Value::fromString("abc");
+    numkit::Value digestA;
+    numkit::CallContext cctx{&ctx, nullptr};
+    (*digestMethod)(md, keel::ArrayRef<numkit::Value>(&msg, 1u), 1u,
+                    keel::MutArrayRef<numkit::Value>(&digestA, 1u), cctx);
+    EXPECT_EQ(digestA.numel(), 32u);
+
+    numkit::Value md2;
+    ctx.invokeResolved(getInst, keel::ArrayRef<numkit::Value>(&alg, 1u), 1u,
+                       keel::MutArrayRef<numkit::Value>(&md2, 1u));
+    numkit::Value digestB;
+    (*digestMethod)(md2, keel::ArrayRef<numkit::Value>(&msg, 1u), 1u,
+                    keel::MutArrayRef<numkit::Value>(&digestB, 1u), cctx);
+
+    numkit::Value eqArgs[2] = {digestA, digestB};
+    numkit::Value eqOut;
+    ctx.invokeResolved(isEq, keel::ArrayRef<numkit::Value>(eqArgs, 2u), 1u,
+                       keel::MutArrayRef<numkit::Value>(&eqOut, 1u));
+    EXPECT_TRUE(eqOut.toBool());
 }

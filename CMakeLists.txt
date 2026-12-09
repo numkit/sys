@@ -90,6 +90,27 @@ if(NOT TARGET keel::vmath)
     FetchContent_MakeAvailable(keel_vmath)
 endif()
 
+if(NOT TARGET keel::crypto)
+    find_package(keel_crypto QUIET CONFIG)
+    if(TARGET keel::keel_crypto AND NOT TARGET keel::crypto)
+        add_library(keel::crypto ALIAS keel::keel_crypto)
+    endif()
+endif()
+if(NOT TARGET keel::crypto)
+    set(KEEL_CRYPTO_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../../keelcpp/crypto/CMakeLists.txt" AND NOT DEFINED FETCHCONTENT_SOURCE_DIR_KEEL_CRYPTO)
+        set(FETCHCONTENT_SOURCE_DIR_KEEL_CRYPTO "${CMAKE_CURRENT_SOURCE_DIR}/../../../keelcpp/crypto" CACHE PATH "Local keel_crypto checkout")
+    elseif(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../keelcpp/crypto/CMakeLists.txt" AND NOT DEFINED FETCHCONTENT_SOURCE_DIR_KEEL_CRYPTO)
+        set(FETCHCONTENT_SOURCE_DIR_KEEL_CRYPTO "${CMAKE_CURRENT_SOURCE_DIR}/../../keelcpp/crypto" CACHE PATH "Local keel_crypto checkout")
+    endif()
+    FetchContent_Declare(
+        keel_crypto
+        GIT_REPOSITORY https://github.com/keelcpp/crypto.git
+        GIT_TAG        main
+    )
+    FetchContent_MakeAvailable(keel_crypto)
+endif()
+
 set(NUMKIT_SYS_SOURCES
     src/vfs.cpp
     src/fs_context.cpp
@@ -127,6 +148,7 @@ set(NUMKIT_SYS_SOURCES
     src/datatypes_text.cpp
     src/datatypes_equal.cpp
     src/datatypes_predicates.cpp
+    src/crypto_digest.cpp
 )
 
 add_library(numkit_sys STATIC ${NUMKIT_SYS_SOURCES})
@@ -138,7 +160,7 @@ target_include_directories(numkit_sys PUBLIC
     $<INSTALL_INTERFACE:include>
 )
 
-target_link_libraries(numkit_sys PUBLIC numkit_value keel::random keel::vmath PRIVATE keel::compress)
+target_link_libraries(numkit_sys PUBLIC numkit_value keel::random keel::vmath PRIVATE keel::compress keel::crypto)
 
 if(NUMKIT_WITH_SIMD)
     target_compile_definitions(numkit_sys PUBLIC NUMKIT_WITH_SIMD=1)
