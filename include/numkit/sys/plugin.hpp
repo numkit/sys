@@ -179,6 +179,7 @@ public:
     virtual void registerBuiltinMSource(keel::StringRef src) { (void)src; }
     virtual void registerBuiltinClassSource(keel::StringRef src) { (void)src; }
     virtual void outputText(keel::StringRef text) { (void)text; }
+    virtual void clearScreen() {}
     virtual void syncEnv(Environment *env) { (void)env; }
     virtual Environment *callerEnv(keel::usize depth = 0u) const noexcept {
         (void)depth;
@@ -209,6 +210,11 @@ public:
                                    bool isToolbox, keel::ArrayRef<HelpItem> items) {
         (void)category; (void)title; (void)isToolbox; (void)items;
     }
+    virtual void registerPausableLoop(keel::StringRef name, sys::PausableLoopPlanner planner) {
+        (void)name; (void)planner;
+    }
+    virtual void registerMatFileInspector(sys::MatFileInspectFn fn) { (void)fn; }
+    virtual sys::MatFileInspectFn matFileInspector() const noexcept { return nullptr; }
     virtual const ExternalFunc *findExternal(keel::StringRef name, const Environment *env = nullptr) const {
         (void)name; (void)env;
         return nullptr;
