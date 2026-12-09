@@ -62,7 +62,7 @@ if(NOT TARGET keel::random)
     FetchContent_Declare(
         keel_random
         GIT_REPOSITORY https://github.com/keelcpp/random.git
-        GIT_TAG        673ceff340d28326ac22392fcf129034411cde81
+        GIT_TAG        448a3e2f3541c48a29d8059bc4c35c9943e5b71c
     )
     FetchContent_MakeAvailable(keel_random)
 endif()
@@ -85,7 +85,7 @@ if(NOT TARGET keel::vmath)
     FetchContent_Declare(
         keel_vmath
         GIT_REPOSITORY https://github.com/keelcpp/vmath.git
-        GIT_TAG        240d11d842aecc4d5c43bf21e99a021e90441bb3
+        GIT_TAG        7a664c4bccfd92ea44e42b966516b2ca46ca71e7
     )
     FetchContent_MakeAvailable(keel_vmath)
 endif()
