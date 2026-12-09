@@ -1,5 +1,6 @@
 // tests/lite_context_test.cpp
 #include <numkit/sys/bind.hpp>
+#include <numkit/sys/containers.hpp>
 #include <numkit/sys/crypto.hpp>
 #include <numkit/sys/lite_context.hpp>
 #include <numkit/sys/rng_context.hpp>
@@ -281,4 +282,116 @@ TEST(LitePluginContextTest, RegisterCryptoBuiltins)
     ctx.invokeResolved(isEq, keel::ArrayRef<numkit::Value>(eqArgs, 2u), 1u,
                        keel::MutArrayRef<numkit::Value>(&eqOut, 1u));
     EXPECT_TRUE(eqOut.toBool());
+}
+
+TEST(LitePluginContextTest, RegisterContainerBuiltins)
+{
+    numkit::sys::RngContext rngCtx;
+    numkit::sys::LitePluginContext ctx(&rngCtx);
+    numkit::sys::registerContainerBuiltins(ctx);
+
+    EXPECT_EQ(ctx.callerEnv(0u), nullptr);
+    EXPECT_NE(ctx.findClass("dictionary"), nullptr);
+    EXPECT_NE(ctx.findClass("containers.Map"), nullptr);
+
+    // 1. dictionary value semantics + builtins
+    numkit::Value dKeys = numkit::Value::stringArray(1u, 2u, ctx.allocator());
+    dKeys.stringElemSet(0u, "b");
+    dKeys.stringElemSet(1u, "a");
+    const keel::f64 dValsRaw[2] = {20.0, 10.0};
+    numkit::Value dVals = numkit::Value::fromRow(keel::ArrayRef<keel::f64>(dValsRaw, 2u), ctx.allocator());
+
+    numkit::Value dictArgs[2] = {dKeys, dVals};
+    numkit::Value d;
+    ctx.invoke("", "dictionary", keel::ArrayRef<numkit::Value>(dictArgs, 2u), 1u,
+               keel::MutArrayRef<numkit::Value>(&d, 1u));
+    ASSERT_TRUE(d.isObject());
+
+    numkit::Value out;
+    ctx.invoke("", "isconfigured", keel::ArrayRef<numkit::Value>(&d, 1u), 1u,
+               keel::MutArrayRef<numkit::Value>(&out, 1u));
+    EXPECT_TRUE(out.toBool());
+
+    ctx.invoke("", "numEntries", keel::ArrayRef<numkit::Value>(&d, 1u), 1u,
+               keel::MutArrayRef<numkit::Value>(&out, 1u));
+    EXPECT_DOUBLE_EQ(out.toScalar(), 2.0);
+
+    numkit::Value insArgs[3] = {d, numkit::Value::stringScalar("c", ctx.allocator()), numkit::Value::scalar(30.0, ctx.allocator())};
+    numkit::Value d2;
+    ctx.invoke("", "insert", keel::ArrayRef<numkit::Value>(insArgs, 3u), 1u,
+               keel::MutArrayRef<numkit::Value>(&d2, 1u));
+    EXPECT_EQ(numkit::sys::containers::count(d), 2u);
+    EXPECT_EQ(numkit::sys::containers::count(d2), 3u);
+
+    numkit::Value lkpArgs[4] = {
+        d2,
+        numkit::Value::stringScalar("missing", ctx.allocator()),
+        numkit::Value::fromString("FallbackValue", ctx.allocator()),
+        numkit::Value::scalar(-1.0, ctx.allocator()),
+    };
+    ctx.invoke("", "lookup", keel::ArrayRef<numkit::Value>(lkpArgs, 4u), 1u,
+               keel::MutArrayRef<numkit::Value>(&out, 1u));
+    EXPECT_DOUBLE_EQ(out.toScalar(), -1.0);
+
+    numkit::Value entArgs[2] = {d2, numkit::Value::fromString("struct", ctx.allocator())};
+    ctx.invoke("", "entries", keel::ArrayRef<numkit::Value>(entArgs, 2u), 1u,
+               keel::MutArrayRef<numkit::Value>(&out, 1u));
+    EXPECT_TRUE(out.isStructArray());
+    EXPECT_EQ(out.numel(), 3u);
+
+    // 2. containers.Map handle semantics + sorted keys
+    numkit::Value mArgs[2] = {dKeys, dVals};
+    numkit::Value mp;
+    ctx.invoke("", "containers.Map", keel::ArrayRef<numkit::Value>(mArgs, 2u), 1u,
+               keel::MutArrayRef<numkit::Value>(&mp, 1u));
+    ASSERT_TRUE(mp.isObject());
+    ctx.invoke("", "keys", keel::ArrayRef<numkit::Value>(&mp, 1u), 1u,
+               keel::MutArrayRef<numkit::Value>(&out, 1u));
+    EXPECT_EQ(out.cellAt(0u).toString(), "a");
+    EXPECT_EQ(out.cellAt(1u).toString(), "b");
+
+    numkit::Value mpAlias = mp;
+    numkit::Value rmArgs[2] = {mpAlias, numkit::Value::fromString("a", ctx.allocator())};
+    ctx.invoke("", "remove", keel::ArrayRef<numkit::Value>(rmArgs, 2u), 1u,
+               keel::MutArrayRef<numkit::Value>(&out, 1u));
+    EXPECT_EQ(numkit::sys::containers::count(mp), 1u);
+
+    // 3. cell / struct / mat2cell / cell2mat / orderfields / struct2cell
+    numkit::Value cDims[2] = {numkit::Value::scalar(2.0, ctx.allocator()), numkit::Value::scalar(2.0, ctx.allocator())};
+    ctx.invoke("", "cell", keel::ArrayRef<numkit::Value>(cDims, 2u), 1u,
+               keel::MutArrayRef<numkit::Value>(&out, 1u));
+    EXPECT_TRUE(out.isCell());
+    EXPECT_EQ(out.numel(), 4u);
+
+    numkit::Value onesMat = numkit::Value::matrixUninit(2u, 2u, numkit::ValueType::DOUBLE, ctx.allocator());
+    for (keel::usize i = 0u; i < 4u; ++i) onesMat.doubleDataMut()[i] = keel::as<keel::f64>(i + 1u);
+    numkit::Value n2cOut;
+    ctx.invoke("", "num2cell", keel::ArrayRef<numkit::Value>(&onesMat, 1u), 1u,
+               keel::MutArrayRef<numkit::Value>(&n2cOut, 1u));
+    numkit::Value c2mOut;
+    ctx.invoke("", "cell2mat", keel::ArrayRef<numkit::Value>(&n2cOut, 1u), 1u,
+               keel::MutArrayRef<numkit::Value>(&c2mOut, 1u));
+    EXPECT_DOUBLE_EQ(c2mOut.doubleData()[3], 4.0);
+
+    numkit::Value stArgs[4] = {
+        numkit::Value::fromString("zeta", ctx.allocator()), numkit::Value::scalar(2.0, ctx.allocator()),
+        numkit::Value::fromString("alpha", ctx.allocator()), numkit::Value::scalar(1.0, ctx.allocator()),
+    };
+    numkit::Value st;
+    ctx.invoke("", "struct", keel::ArrayRef<numkit::Value>(stArgs, 4u), 1u,
+               keel::MutArrayRef<numkit::Value>(&st, 1u));
+    EXPECT_TRUE(st.isStruct());
+
+    numkit::Value ordOuts[2];
+    ctx.invoke("", "orderfields", keel::ArrayRef<numkit::Value>(&st, 1u), 2u,
+               keel::MutArrayRef<numkit::Value>(ordOuts, 2u));
+    ctx.invoke("", "fieldnames", keel::ArrayRef<numkit::Value>(&ordOuts[0], 1u), 1u,
+               keel::MutArrayRef<numkit::Value>(&out, 1u));
+    EXPECT_EQ(out.cellAt(0u).toString(), "alpha");
+    EXPECT_DOUBLE_EQ(ordOuts[1].doubleData()[0], 2.0);
+
+    ctx.invoke("", "struct2cell", keel::ArrayRef<numkit::Value>(&ordOuts[0], 1u), 1u,
+               keel::MutArrayRef<numkit::Value>(&out, 1u));
+    EXPECT_DOUBLE_EQ(out.cellAt(0u).toScalar(), 1.0);
+    EXPECT_DOUBLE_EQ(out.cellAt(1u).toScalar(), 2.0);
 }

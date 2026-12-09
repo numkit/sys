@@ -180,6 +180,10 @@ public:
     virtual void registerBuiltinClassSource(keel::StringRef src) { (void)src; }
     virtual void outputText(keel::StringRef text) { (void)text; }
     virtual void syncEnv(Environment *env) { (void)env; }
+    virtual Environment *callerEnv(keel::usize depth = 0u) const noexcept {
+        (void)depth;
+        return nullptr;
+    }
     virtual void forEachEnvVar(Environment *env,
                                keel::FunctionRef<void(keel::StringRef, const Value &)> fn) const {
         (void)env; (void)fn;

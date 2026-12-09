@@ -148,6 +148,8 @@ set(NUMKIT_SYS_SOURCES
     src/datatypes_text.cpp
     src/datatypes_equal.cpp
     src/datatypes_predicates.cpp
+    src/dictionary_map.cpp
+    src/containers_builtins.cpp
     src/crypto_digest.cpp
 )
 
