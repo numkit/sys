@@ -122,6 +122,11 @@ public:
         return &fs_;
     }
 
+    FsContext *fsContextMutPtr() noexcept override
+    {
+        return &fs_;
+    }
+
     FsContext &fsContext() noexcept
     {
         return fs_;

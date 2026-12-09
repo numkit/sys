@@ -38,7 +38,7 @@ enum class CtxKind : keel::u8 { None = 0u, Fs, Rng, Plugin };
 
 namespace detail {
 
-inline constexpr keel::usize kAutoArity = ~keel::usize{0u};
+inline constexpr keel::usize kAutoArity = keel::Limits<keel::usize>::kMax;
 
 template <FixedName Name>
 inline constexpr FixedName kNameStorage = Name;

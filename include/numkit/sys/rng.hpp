@@ -17,6 +17,10 @@
 #include <numkit/value/error.hpp>
 #include <numkit/value/value.hpp>
 
+namespace numkit {
+class PluginContext;
+}
+
 namespace numkit::sys {
 
 // ── Real-valued random (uniform / standard-normal) ───────────────────
@@ -40,6 +44,21 @@ Value randi(RngContext &rng, keel::i64 imin, keel::i64 imax, keel::usize rows, k
 Value randperm(RngContext &rng, keel::usize n, keel::Allocator *mr = nullptr);
 Value randperm(RngContext &rng, keel::usize n, keel::usize k,
                keel::Allocator *mr = nullptr);
+
+// ── Options-aware / RandStream-aware RNG entrypoints ────────────────
+[[nodiscard]] Value rand(keel::ArrayRef<Value> opts, RngContext *rngCtx,
+                         keel::Allocator *mr = nullptr);
+[[nodiscard]] Value randn(keel::ArrayRef<Value> opts, RngContext *rngCtx,
+                          keel::Allocator *mr = nullptr);
+[[nodiscard]] Value randi(keel::ArrayRef<Value> opts, RngContext *rngCtx,
+                          keel::Allocator *mr = nullptr);
+[[nodiscard]] Value randperm(keel::ArrayRef<Value> opts, RngContext *rngCtx,
+                             keel::Allocator *mr = nullptr);
+void rng(keel::ArrayRef<Value> opts, RngContext *rngCtx,
+         keel::MutArrayRef<Value> outs, keel::Allocator *mr = nullptr);
+[[nodiscard]] Value rands(keel::ArrayRef<Value> opts, RngContext *rng,
+                          keel::Allocator *mr = nullptr);
+void registerRandStreamClass(::numkit::PluginContext &ctx);
 
 /// Parse distribution-style RNG size arguments into canonical N-D dims (>= 2 axes, trailing ones stripped).
 [[nodiscard]] inline keel::Array<keel::usize> parseRngDims(keel::ArrayRef<Value> sizeArgs,

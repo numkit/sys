@@ -8,9 +8,11 @@
 #include <numkit/value/error.hpp>
 #include <numkit/sys/process.hpp>
 #include <numkit/sys/fs_context.hpp>
+#include <numkit/sys/host_hooks.hpp>
 
 #include <keel/array.h>
 #include <keel/function.h>
+#include <keel/function_ref.h>
 #include <keel/memory.h>
 #include <keel/ref.h>
 #include <keel/string.h>
@@ -172,8 +174,37 @@ public:
 
     virtual sys::RngContext &rng() = 0;
     virtual const FsContext *fsContextPtr() const noexcept { return nullptr; }
+    virtual FsContext *fsContextMutPtr() noexcept { return nullptr; }
     virtual FsContext::ResolvedPath resolvePath(keel::StringRef userPath) const = 0;
     virtual void registerBuiltinMSource(keel::StringRef src) { (void)src; }
+    virtual void registerBuiltinClassSource(keel::StringRef src) { (void)src; }
+    virtual void outputText(keel::StringRef text) { (void)text; }
+    virtual void syncEnv(Environment *env) { (void)env; }
+    virtual void forEachEnvVar(Environment *env,
+                               keel::FunctionRef<void(keel::StringRef, const Value &)> fn) const {
+        (void)env; (void)fn;
+    }
+    virtual const Value *getEnvVar(Environment *env, keel::StringRef name) const {
+        (void)env; (void)name;
+        return nullptr;
+    }
+    virtual void setEnvVar(Environment *env, keel::StringRef name, Value val) {
+        (void)env; (void)name; (void)val;
+    }
+    using BinaryOpFn = sys::BinaryOpFn;
+    using UnaryOpFn = sys::UnaryOpFn;
+    using MtimesTransposedFn = sys::MtimesTransposedFn;
+    using MtimesAccumulateFn = sys::MtimesAccumulateFn;
+    using HelpItem = sys::HelpItem;
+    virtual void registerBinaryOpFn(keel::StringRef op, BinaryOpFn fn) { (void)op; (void)fn; }
+    virtual void registerUnaryOpFn(keel::StringRef op, UnaryOpFn fn) { (void)op; (void)fn; }
+    virtual void registerGemmFastPaths(MtimesTransposedFn transFn, MtimesAccumulateFn accFn) {
+        (void)transFn; (void)accFn;
+    }
+    virtual void registerHelpTopic(keel::StringRef category, keel::StringRef title,
+                                   bool isToolbox, keel::ArrayRef<HelpItem> items) {
+        (void)category; (void)title; (void)isToolbox; (void)items;
+    }
     virtual const ExternalFunc *findExternal(keel::StringRef name, const Environment *env = nullptr) const {
         (void)name; (void)env;
         return nullptr;

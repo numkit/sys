@@ -97,6 +97,36 @@ set(NUMKIT_SYS_SOURCES
     src/toolchain.cpp
     src/deflate.cpp
     src/rng.cpp
+    src/rng_ops.cpp
+    src/rng_stream.cpp
+    src/ops_arith.cpp
+    src/ops_pow.cpp
+    src/ops_cmp.cpp
+    src/ops_logical.cpp
+    src/ops_bitwise.cpp
+    src/ops_unary.cpp
+    src/elfun_trig_primary.cpp
+    src/elfun_trig_recip.cpp
+    src/elfun_coord.cpp
+    src/elfun_exp.cpp
+    src/elfun_pow.cpp
+    src/elfun_complex.cpp
+    src/elfun_rounding.cpp
+    src/elfun_modrem.cpp
+    src/reduce_sum_mean.cpp
+    src/reduce_nan_opts.cpp
+    src/reduce_minmax_unary.cpp
+    src/reduce_minmax_opts.cpp
+    src/reduce_cum.cpp
+    src/reduce_cum_opts.cpp
+    src/reduce_diff.cpp
+    src/reduce_logical.cpp
+    src/reduce_grids.cpp
+    src/datatypes_casts.cpp
+    src/datatypes_limits.cpp
+    src/datatypes_text.cpp
+    src/datatypes_equal.cpp
+    src/datatypes_predicates.cpp
 )
 
 add_library(numkit_sys STATIC ${NUMKIT_SYS_SOURCES})
@@ -180,6 +210,8 @@ if(NUMKIT_SYS_BUILD_TESTS AND NUMKIT_BUILD_TESTS)
         tests/vfs_test.cpp
         tests/lite_context_test.cpp
         tests/rng_dispatch_test.cpp
+        tests/ops_elfun_test.cpp
+        tests/datafun_datatypes_rng_test.cpp
     )
     target_link_libraries(numkit_sys_test PRIVATE numkit_sys GTest::gtest_main)
     add_test(NAME numkit_sys_test COMMAND numkit_sys_test)
