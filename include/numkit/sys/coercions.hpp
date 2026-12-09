@@ -16,9 +16,17 @@
 
 namespace numkit::sys {
 
-/// Widen a SINGLE Value to DOUBLE (1D..32D shape-preserving); returns `v` unchanged (O(1)) for all other types.
+/// Widen a SINGLE / COMPLEX_SINGLE Value to DOUBLE / COMPLEX (1D..32D shape-preserving).
 [[nodiscard]] inline Value widenSingleToDouble(const Value &v, keel::Allocator *mr = nullptr)
 {
+    if (v.type() == ValueType::COMPLEX_SINGLE) {
+        const keel::usize n = v.numel();
+        if (n == 0u)
+            return Value::forDims(v.dims(), ValueType::COMPLEX, mr);
+        Value out = Value::forDimsUninit(v.dims(), ValueType::COMPLEX, mr);
+        keel::vmath::widen_c32_to_c64(v.complexSingleData(), out.complexDataMut(), n);
+        return out;
+    }
     if (v.type() != ValueType::SINGLE)
         return v;
     const keel::usize n = v.numel();
@@ -29,14 +37,17 @@ namespace numkit::sys {
     return out;
 }
 
-/// Narrow a DOUBLE Value to SINGLE (1D..32D shape-preserving); marks COMPLEX as single-complex if requested.
+/// Narrow a DOUBLE / COMPLEX Value to SINGLE / COMPLEX_SINGLE (1D..32D shape-preserving).
 [[nodiscard]] inline Value narrowDoubleToSingle(const Value &v, keel::Allocator *mr = nullptr)
 {
+    if (v.type() == ValueType::COMPLEX_SINGLE)
+        return v;
     if (v.type() == ValueType::COMPLEX) {
-        if (v.isSingleComplex())
-            return v;
-        Value out = v;
-        out.setSingleComplex(true);
+        const keel::usize n = v.numel();
+        if (n == 0u)
+            return Value::forDims(v.dims(), ValueType::COMPLEX_SINGLE, mr);
+        Value out = Value::forDimsUninit(v.dims(), ValueType::COMPLEX_SINGLE, mr);
+        keel::vmath::narrow_c64_to_c32(v.complexData(), out.complexSingleDataMut(), n);
         return out;
     }
     if (v.type() != ValueType::DOUBLE)
@@ -54,26 +65,28 @@ namespace numkit::sys {
     return wantSingle ? narrowDoubleToSingle(v, mr) : v;
 }
 
-/// Demote COMPLEX to DOUBLE (or SINGLE if `isSingleComplex()`) when all imaginary parts are exactly +0.0/-0.0.
+/// Demote COMPLEX to DOUBLE (or COMPLEX_SINGLE to SINGLE) when all imaginary parts are exactly +0.0/-0.0.
 [[nodiscard]] inline Value narrowComplexIfReal(const Value &v, keel::Allocator *mr = nullptr)
 {
+    if (v.type() == ValueType::COMPLEX_SINGLE) {
+        const keel::usize n = v.numel();
+        if (n == 0u)
+            return Value::forDims(v.dims(), ValueType::SINGLE, mr);
+        const keel::c32 *cs = v.complexSingleData();
+        if (!keel::vmath::all_imag_zero(cs, n))
+            return v;
+        Value out = Value::forDimsUninit(v.dims(), ValueType::SINGLE, mr);
+        keel::vmath::real(cs, out.singleDataMut(), n);
+        return out;
+    }
     if (v.type() != ValueType::COMPLEX)
         return v;
     const keel::usize n = v.numel();
-    if (n == 0u) {
-        return Value::forDims(v.dims(), v.isSingleComplex() ? ValueType::SINGLE : ValueType::DOUBLE, mr);
-    }
+    if (n == 0u)
+        return Value::forDims(v.dims(), ValueType::DOUBLE, mr);
     const keel::c64 *cd = v.complexData();
     if (!keel::vmath::all_imag_zero(cd, n))
         return v;
-    if (v.isSingleComplex()) {
-        keel::ArenaTemp scratch = keel::get_scratch(mr);
-        auto re64 = scratch.alloc_slice<keel::f64>(n);
-        keel::vmath::real(cd, re64.data(), n);
-        Value out = Value::forDimsUninit(v.dims(), ValueType::SINGLE, mr);
-        keel::vmath::convert<keel::f64, keel::f32>(re64.data(), out.singleDataMut(), n);
-        return out;
-    }
     if (v.isScalar())
         return Value::scalar(cd[0].real(), mr);
     Value out = Value::forDimsUninit(v.dims(), ValueType::DOUBLE, mr);
@@ -103,19 +116,28 @@ namespace numkit::sys {
     case ValueType::UINT16:  keel::vmath::convert<keel::u16, keel::f64>(x.uint16Data(),  dst, n); break;
     case ValueType::UINT32:  keel::vmath::convert<keel::u32, keel::f64>(x.uint32Data(),  dst, n); break;
     case ValueType::UINT64:  keel::vmath::convert<keel::u64, keel::f64>(x.uint64Data(),  dst, n); break;
-    case ValueType::LOGICAL: keel::vmath::logical_to_float<keel::f64>(x.logicalData(),   dst, n); break;
-    case ValueType::COMPLEX: keel::vmath::real(x.complexData(),                          dst, n); break;
+    case ValueType::LOGICAL:        keel::vmath::logical_to_float<keel::f64>(x.logicalData(), dst, n); break;
+    case ValueType::COMPLEX:        keel::vmath::real(x.complexData(), dst, n); break;
+    case ValueType::COMPLEX_SINGLE: {
+        keel::ArenaTemp scratch = keel::get_scratch(mr);
+        auto re32 = scratch.alloc_slice<keel::f32>(n);
+        keel::vmath::real(x.complexSingleData(), re32.data(), n);
+        keel::vmath::convert<keel::f32, keel::f64>(re32.data(), dst, n);
+        break;
+    }
     default:                 x.copyAsDouble(dst);                                                 break;
     }
     return out;
 }
 
-/// Widen real numeric/logical/char inputs to DOUBLE while keeping DOUBLE and COMPLEX unchanged.
+/// Widen real/complex single numeric/logical/char inputs to DOUBLE/COMPLEX while keeping DOUBLE and COMPLEX unchanged.
 [[nodiscard]] inline Value widenToFloat64(const Value &v, keel::Allocator *mr = nullptr)
 {
     const ValueType t = v.type();
     if (t == ValueType::DOUBLE || t == ValueType::COMPLEX)
         return v;
+    if (t == ValueType::COMPLEX_SINGLE)
+        return widenSingleToDouble(v, mr);
     if (t == ValueType::SINGLE || t == ValueType::LOGICAL
         || t == ValueType::CHAR || isIntegerType(t)) {
         return toDoubleArray(v, mr);
@@ -132,12 +154,14 @@ namespace numkit::sys {
     return keel::atan2(a.imag(), a.real()) < keel::atan2(b.imag(), b.real());
 }
 
-/// Coerce single/logical/char/int/string scalars to DOUBLE while preserving DOUBLE and COMPLEX.
+/// Coerce single/logical/char/int/string scalars to DOUBLE/COMPLEX while preserving DOUBLE and COMPLEX.
 [[nodiscard]] inline Value toDoubleMatrixWithStringCodes(const Value &v, keel::Allocator *mr = nullptr)
 {
     const ValueType t = v.type();
     if (t == ValueType::DOUBLE || t == ValueType::COMPLEX)
         return v;
+    if (t == ValueType::COMPLEX_SINGLE)
+        return widenSingleToDouble(v, mr);
     if (t == ValueType::STRING) {
         const keel::String sv = v.toString(mr);
         Value out = Value::matrixUninit(1u, sv.size(), ValueType::DOUBLE, mr);
@@ -215,8 +239,13 @@ namespace numkit::sys {
 /// Output class for binary set operations (`union` / `intersect` / `setdiff` / `setxor`) given operand classes.
 [[nodiscard]] constexpr ValueType preservedSetOpType(ValueType ta, ValueType tb) noexcept
 {
-    if (ta == ValueType::COMPLEX || tb == ValueType::COMPLEX)
-        return ValueType::COMPLEX;
+    if (ta == ValueType::COMPLEX || tb == ValueType::COMPLEX
+        || ta == ValueType::COMPLEX_SINGLE || tb == ValueType::COMPLEX_SINGLE) {
+        return (ta == ValueType::SINGLE || tb == ValueType::SINGLE
+                || ta == ValueType::COMPLEX_SINGLE || tb == ValueType::COMPLEX_SINGLE)
+               ? ValueType::COMPLEX_SINGLE
+               : ValueType::COMPLEX;
+    }
     if (ta == tb && (ta == ValueType::SINGLE || ta == ValueType::LOGICAL
                      || ta == ValueType::CHAR || isIntegerType(ta)))
         return ta;

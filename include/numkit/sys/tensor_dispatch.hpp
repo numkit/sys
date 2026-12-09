@@ -128,13 +128,10 @@ Value elementwiseDouble(const Value &a, const Value &b, Op op, keel::Allocator *
 template <typename Op>
 Value elementwiseComplex(const Value &a, const Value &b, Op op, keel::Allocator *mr = nullptr)
 {
-    const bool outSingle = a.isSingleComplex() || a.type() == ValueType::SINGLE ||
-                           b.isSingleComplex() || b.type() == ValueType::SINGLE;
-    if (a.isEmpty() || b.isEmpty()) {
-        Value r = emptyResultForBinary(a, b, ValueType::COMPLEX, mr);
-        if (outSingle && r.isComplex()) r.setSingleComplex(true);
-        return r;
-    }
+    const bool outSingle = (a.type() == ValueType::COMPLEX_SINGLE || a.type() == ValueType::SINGLE ||
+                            b.type() == ValueType::COMPLEX_SINGLE || b.type() == ValueType::SINGLE);
+    if (a.isEmpty() || b.isEmpty())
+        return emptyResultForBinary(a, b, outSingle ? ValueType::COMPLEX_SINGLE : ValueType::COMPLEX, mr);
     if (a.isScalar() && b.isScalar()) {
         const keel::c64 res = op(a.toComplex(), b.toComplex());
         if (res.imag() == 0.0) {
@@ -145,9 +142,10 @@ Value elementwiseComplex(const Value &a, const Value &b, Op op, keel::Allocator 
             }
             return Value::scalar(res.real(), mr);
         }
-        Value r = Value::complexScalar(res, mr);
-        if (outSingle) r.setSingleComplex(true);
-        return r;
+        if (outSingle)
+            return Value::complexSingleScalar(keel::as<keel::f32>(res.real()),
+                                              keel::as<keel::f32>(res.imag()), mr);
+        return Value::complexScalar(res, mr);
     }
 
     Dims outD;
@@ -159,10 +157,9 @@ Value elementwiseComplex(const Value &a, const Value &b, Op op, keel::Allocator 
     const keel::ArrayRef<keel::c64> av = a.viewComplex(scratch);
     const keel::ArrayRef<keel::c64> bv = b.viewComplex(scratch);
     auto r = createForDimsUninit(outD, ValueType::COMPLEX, mr);
-    if (outSingle) r.setSingleComplex(true);
     runValueBroadcast(av.data(), a.dims(), bv.data(), b.dims(), r.complexDataMut(), outD,
                       keel::move(op), kCheapElementwiseThreshold / 2u);
-    return narrowComplexIfReal(r, mr);
+    return narrowComplexIfReal(narrowDoubleToSingleIf(r, outSingle, mr), mr);
 }
 
 template <typename Op>
@@ -189,7 +186,7 @@ Value unaryDouble(const Value &a, Op op, keel::Allocator *mr = nullptr)
 template <typename Op>
 Value unaryComplex(const Value &a, Op op, keel::Allocator *mr = nullptr)
 {
-    const bool singleCx = a.isSingleComplex();
+    const bool singleCx = (a.type() == ValueType::COMPLEX_SINGLE);
     if (a.isScalar()) {
         const keel::c64 v = op(a.toComplex());
         if (v.imag() == 0.0) {
@@ -200,17 +197,24 @@ Value unaryComplex(const Value &a, Op op, keel::Allocator *mr = nullptr)
             }
             return Value::scalar(v.real(), mr);
         }
-        auto r = Value::complexScalar(v, mr);
-        if (singleCx) r.setSingleComplex(true);
-        return r;
+        if (singleCx)
+            return Value::complexSingleScalar(keel::as<keel::f32>(v.real()),
+                                              keel::as<keel::f32>(v.imag()), mr);
+        return Value::complexScalar(v, mr);
     }
-    if (a.numel() == 0u) {
-        auto r = createLike(a, ValueType::COMPLEX, mr);
-        if (singleCx) r.setSingleComplex(true);
-        return r;
+    if (singleCx) {
+        if (a.numel() == 0u) return createLike(a, ValueType::COMPLEX_SINGLE, mr);
+        auto r = createLikeUninit(a, ValueType::COMPLEX_SINGLE, mr);
+        runValueUnaryMap(a.complexSingleData(), r.complexSingleDataMut(), a.numel(),
+            [op](keel::c32 z) {
+                const keel::c64 w = op(keel::c64(keel::as<keel::f64>(z.real()), keel::as<keel::f64>(z.imag())));
+                return keel::c32(keel::as<keel::f32>(w.real()), keel::as<keel::f32>(w.imag()));
+            },
+            kCheapElementwiseThreshold / 2u);
+        return narrowComplexIfReal(r, mr);
     }
+    if (a.numel() == 0u) return createLike(a, ValueType::COMPLEX, mr);
     auto r = createLikeUninit(a, ValueType::COMPLEX, mr);
-    if (singleCx) r.setSingleComplex(true);
     runValueUnaryMap(a.complexData(), r.complexDataMut(), a.numel(), keel::move(op),
                      kCheapElementwiseThreshold / 2u);
     return narrowComplexIfReal(r, mr);

@@ -59,7 +59,11 @@ namespace numkit::sys {
 /// Arithmetic output type promotion: complex > single > integer > double.
 [[nodiscard]] inline ValueType arithOutType(const Value &a, const Value &b) noexcept
 {
-    if (a.isComplex() || b.isComplex()) return ValueType::COMPLEX;
+    if (a.isComplex() || b.isComplex()) {
+        const bool isS = (a.type() == ValueType::SINGLE || a.type() == ValueType::COMPLEX_SINGLE ||
+                          b.type() == ValueType::SINGLE || b.type() == ValueType::COMPLEX_SINGLE);
+        return isS ? ValueType::COMPLEX_SINGLE : ValueType::COMPLEX;
+    }
     if (a.type() == ValueType::SINGLE || b.type() == ValueType::SINGLE) return ValueType::SINGLE;
     if (isIntegerType(a.type())) return a.type();
     if (isIntegerType(b.type())) return b.type();
@@ -68,11 +72,7 @@ namespace numkit::sys {
 
 [[nodiscard]] inline Value emptyArithResult(const Value &a, const Value &b, keel::Allocator *mr = nullptr)
 {
-    Value r = emptyResultForBinary(a, b, arithOutType(a, b), mr);
-    if (r.isComplex() && (a.isSingleComplex() || a.type() == ValueType::SINGLE ||
-                          b.isSingleComplex() || b.type() == ValueType::SINGLE))
-        r.setSingleComplex(true);
-    return r;
+    return emptyResultForBinary(a, b, arithOutType(a, b), mr);
 }
 
 inline void validateBroadcastDimsOrThrow(const Value &a, const Value &b, Dims &outD,
