@@ -24,14 +24,14 @@ inline keel::String envGet(keel::StringRef name, keel::Allocator *alloc = nullpt
 
 inline void envSet(keel::StringRef name, keel::StringRef value)
 {
-    (void)keel::env_set(name, value);
+    keel::discard(keel::env_set(name, value));
 }
 
 // Reads environment variable with NUMKIT_<suffix>.
 inline keel::String envGetPrefixed(keel::StringRef suffix, keel::Allocator *alloc = nullptr)
 {
     keel::SmallString<128> key;
-    (void)keel::format_into(key, "{}_{}", kEnvPrefix, suffix);
+    keel::format_into(key, "{}_{}", kEnvPrefix, suffix);
     return envGet(key, alloc);
 }
 

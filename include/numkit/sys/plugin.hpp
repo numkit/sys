@@ -93,11 +93,11 @@ public:
                                       HostCallbackFn fn, OpaqueFnPtr targetFn,
                                       void *userData) = 0;
     virtual Value callFunctionHandle(const Value &handle, keel::ArrayRef<Value> args, Environment *env = nullptr) {
-        (void)handle; (void)args; (void)env;
+        keel::unused(handle); keel::unused(args); keel::unused(env);
         return Value();
     }
     virtual keel::Array<Value> callFunctionHandleMulti(const Value &handle, keel::ArrayRef<Value> args, keel::usize nargout, Environment *env = nullptr) {
-        (void)handle; (void)args; (void)nargout; (void)env;
+        keel::unused(handle); keel::unused(args); keel::unused(nargout); keel::unused(env);
         return keel::Array<Value>(allocator());
     }
     keel::Array<Value> callFunctionHandleWithExtra(const Value &handle,
@@ -176,56 +176,56 @@ public:
     virtual const FsContext *fsContextPtr() const noexcept { return nullptr; }
     virtual FsContext *fsContextMutPtr() noexcept { return nullptr; }
     virtual FsContext::ResolvedPath resolvePath(keel::StringRef userPath) const = 0;
-    virtual void registerBuiltinMSource(keel::StringRef src) { (void)src; }
-    virtual void registerBuiltinClassSource(keel::StringRef src) { (void)src; }
-    virtual void outputText(keel::StringRef text) { (void)text; }
+    virtual void registerBuiltinMSource(keel::StringRef src) { keel::unused(src); }
+    virtual void registerBuiltinClassSource(keel::StringRef src) { keel::unused(src); }
+    virtual void outputText(keel::StringRef text) { keel::unused(text); }
     virtual void clearScreen() {}
-    virtual void syncEnv(Environment *env) { (void)env; }
+    virtual void syncEnv(Environment *env) { keel::unused(env); }
     virtual Environment *callerEnv(keel::usize depth = 0u) const noexcept {
-        (void)depth;
+        keel::unused(depth);
         return nullptr;
     }
     virtual void forEachEnvVar(Environment *env,
                                keel::FunctionRef<void(keel::StringRef, const Value &)> fn) const {
-        (void)env; (void)fn;
+        keel::unused(env); keel::unused(fn);
     }
     virtual const Value *getEnvVar(Environment *env, keel::StringRef name) const {
-        (void)env; (void)name;
+        keel::unused(env); keel::unused(name);
         return nullptr;
     }
     virtual void setEnvVar(Environment *env, keel::StringRef name, Value val) {
-        (void)env; (void)name; (void)val;
+        keel::unused(env); keel::unused(name); keel::unused(val);
     }
     using BinaryOpFn = sys::BinaryOpFn;
     using UnaryOpFn = sys::UnaryOpFn;
     using MtimesTransposedFn = sys::MtimesTransposedFn;
     using MtimesAccumulateFn = sys::MtimesAccumulateFn;
     using HelpItem = sys::HelpItem;
-    virtual void registerBinaryOpFn(keel::StringRef op, BinaryOpFn fn) { (void)op; (void)fn; }
-    virtual void registerUnaryOpFn(keel::StringRef op, UnaryOpFn fn) { (void)op; (void)fn; }
+    virtual void registerBinaryOpFn(keel::StringRef op, BinaryOpFn fn) { keel::unused(op); keel::unused(fn); }
+    virtual void registerUnaryOpFn(keel::StringRef op, UnaryOpFn fn) { keel::unused(op); keel::unused(fn); }
     virtual void registerGemmFastPaths(MtimesTransposedFn transFn, MtimesAccumulateFn accFn) {
-        (void)transFn; (void)accFn;
+        keel::unused(transFn); keel::unused(accFn);
     }
     virtual void registerHelpTopic(keel::StringRef category, keel::StringRef title,
                                    bool isToolbox, keel::ArrayRef<HelpItem> items) {
-        (void)category; (void)title; (void)isToolbox; (void)items;
+        keel::unused(category); keel::unused(title); keel::unused(isToolbox); keel::unused(items);
     }
     virtual void registerPausableLoop(keel::StringRef name, sys::PausableLoopPlanner planner) {
-        (void)name; (void)planner;
+        keel::unused(name); keel::unused(planner);
     }
-    virtual void registerMatFileInspector(sys::MatFileInspectFn fn) { (void)fn; }
+    virtual void registerMatFileInspector(sys::MatFileInspectFn fn) { keel::unused(fn); }
     virtual sys::MatFileInspectFn matFileInspector() const noexcept { return nullptr; }
     virtual const ExternalFunc *findExternal(keel::StringRef name, const Environment *env = nullptr) const {
-        (void)name; (void)env;
+        keel::unused(name); keel::unused(env);
         return nullptr;
     }
-    virtual void registerClass(BuiltinClass cls) { (void)cls; }
+    virtual void registerClass(BuiltinClass cls) { keel::unused(cls); }
     virtual const BuiltinClass *findClass(keel::StringRef name) const {
-        (void)name;
+        keel::unused(name);
         return nullptr;
     }
     virtual void assignToCaller(keel::i32 n, keel::StringRef name, Value val) {
-        (void)n; (void)name; (void)val;
+        keel::unused(n); keel::unused(name); keel::unused(val);
     }
     // Extractor for commands that inject variables into the caller's scope
     // (e.g. `syms x y` / `syms f(t)`). Plugins declare such commands in their
@@ -234,7 +234,7 @@ public:
     using VarDeclExtractor = keel::Function<void(keel::ArrayRef<keel::StringRef>,
                                                  keel::Array<keel::String> &)>;
     virtual void registerVarDeclCommand(keel::StringRef cmdName, VarDeclExtractor fn) {
-        (void)cmdName; (void)fn;
+        keel::unused(cmdName); keel::unused(fn);
     }
 
     // Cooperative execution cancellation & timeout checks for long-running

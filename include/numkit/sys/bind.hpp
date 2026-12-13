@@ -230,7 +230,7 @@ void bindHint(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef
     argcheck::checkNargout(nargout, 1u, Name.ref());
     keel::Allocator *mr = ctx.engine ? ctx.engine->allocator() : nullptr;
     if (!outs.empty()) outs[0] = Fn(args[0], &outs[0], mr);
-    else (void)Fn(args[0], nullptr, mr);
+    else keel::discard(Fn(args[0], nullptr, mr));
 }
 
 template <FixedName Name, keel::usize MinArgs, keel::usize MaxArgs, detail::SingleFnPtr<MaxArgs, CtxKind::None, false> Fn>

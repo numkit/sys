@@ -31,7 +31,7 @@ void NativeFS::writeFile(keel::StringRef path, keel::StringRef content)
     keel::Error err = keel::fs_write_text(path, content);
     if (err.is_err())
         throw keel::Exception(keel::format("cannot open '{}' for writing", path).c_str());
-    (void)keel::fs_set_mtime_now(path);
+    keel::discard(keel::fs_set_mtime_now(path));
 }
 
 bool NativeFS::exists(keel::StringRef path)
