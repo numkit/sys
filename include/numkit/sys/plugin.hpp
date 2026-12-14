@@ -18,7 +18,7 @@
 #include <keel/string.h>
 
 #ifndef NUMKIT_PLUGIN_ABI_VERSION
-#  define NUMKIT_PLUGIN_ABI_VERSION 1
+#  define NUMKIT_PLUGIN_ABI_VERSION 2
 #endif
 
 #if !defined(NUMKIT_PLUGIN_EXPORT)
