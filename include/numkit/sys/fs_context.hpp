@@ -73,6 +73,8 @@ public:
     {
         keel::String path;
         keel::String mode;
+        keel::String permission;
+        keel::String machineFmt;
         VirtualFS *fs = nullptr;
         keel::String buffer;
         keel::usize cursor = 0;

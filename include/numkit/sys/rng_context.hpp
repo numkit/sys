@@ -189,6 +189,7 @@ template <typename SampleFn, typename... Params>
 {
     const Value *pv[sizeof...(Params)] = {&params...};
     const keel::usize numels[sizeof...(Params)] = {params.numel()...};
+    bool anySingle = false;
     bool allScalar = true;
     keel::usize nMax = 0u;
     const Value *ref = pv[0];
@@ -197,6 +198,7 @@ template <typename SampleFn, typename... Params>
             throw Error(keel::format("{}: parameters must be numeric", fn),
                         0, 0, fn, "", keel::format("numkit:{}:type", fn));
         }
+        if (pv[k]->type() == ValueType::SINGLE) anySingle = true;
         if (numels[k] != 1u) allScalar = false;
         if (numels[k] > nMax) {
             nMax = numels[k];
@@ -204,12 +206,12 @@ template <typename SampleFn, typename... Params>
         }
     }
     if (allScalar && sizeArgs.empty())
-        return Value::scalar(sampleScalar(rng, params.toScalar()...), mr);
+        return narrowDoubleToSingleIf(Value::scalar(sampleScalar(rng, params.toScalar()...), mr), anySingle, mr);
 
     if (sizeArgs.empty()) {
         for (keel::usize k = 0u; k < sizeof...(Params); ++k) {
             if (numels[k] == 0u)
-                return Value::forDims(pv[k]->dims(), ValueType::DOUBLE, mr);
+                return Value::forDims(pv[k]->dims(), anySingle ? ValueType::SINGLE : ValueType::DOUBLE, mr);
         }
     }
 
@@ -227,7 +229,7 @@ template <typename SampleFn, typename... Params>
     }
 
     Value out = Value::forDimsUninit(targetDims, ValueType::DOUBLE, mr);
-    if (total == 0u) return out;
+    if (total == 0u) return anySingle ? Value::forDims(targetDims, ValueType::SINGLE, mr) : out;
     keel::f64 *od = out.doubleDataMut();
     if (allScalar) {
         auto packAndFill = [&](auto... scalars) {
@@ -235,14 +237,14 @@ template <typename SampleFn, typename... Params>
                 od[i] = sampleScalar(rng, scalars...);
         };
         packAndFill(params.toScalar()...);
-        return out;
+        return narrowDoubleToSingleIf(out, anySingle, mr);
     }
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const keel::f64 *ptrs[sizeof...(Params)] = {params.viewDouble(scratch).data()...};
     detail_rng::fillRngSampleTuple<sizeof...(Params)>(
         rng, sampleScalar, ptrs, numels, od, total,
         ::numkit::detail_transform::MakeIdxSeq<sizeof...(Params)>{});
-    return out;
+    return narrowDoubleToSingleIf(out, anySingle, mr);
 }
 
 } // namespace numkit::sys

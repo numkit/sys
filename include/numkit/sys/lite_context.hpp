@@ -180,7 +180,7 @@ public:
     {
         if (!ns.empty()) {
             keel::SmallString<128> key;
-            keel::discard(keel::format_into(key, "{}.{}", ns, name));
+            keel::format_into(key, "{}.{}", ns, name);
             if (const auto *q = qualifiedFuncs_.get(key.as_ref())) return q->get();
         }
         return findExternal(name, nullptr);

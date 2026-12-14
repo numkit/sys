@@ -56,6 +56,7 @@ using BuiltinFn = void (*)(keel::ArrayRef<Value> args,
 struct BuiltinEntry {
     const char *name;
     BuiltinFn   fn;
+    keel::i32   maxOut = -1;
 };
 
 using OpaqueFnPtr = void (*)();
@@ -81,13 +82,25 @@ public:
     virtual keel::Allocator *allocator() const noexcept = 0;
     virtual void registerFunction(keel::StringRef ns, keel::StringRef name, BuiltinFn fn) = 0;
     virtual void registerFunction(keel::StringRef name, BuiltinFn fn) = 0;
+    virtual void registerFunctionArity(keel::StringRef ns, keel::StringRef name, keel::i32 maxOut) {
+        keel::unused(ns); keel::unused(name); keel::unused(maxOut);
+    }
+    virtual void registerFunctionArity(keel::StringRef name, keel::i32 maxOut) {
+        keel::unused(name); keel::unused(maxOut);
+    }
     void registerFunctions(keel::StringRef ns, keel::ArrayRef<BuiltinEntry> entries) {
-        for (const auto &e : entries)
+        for (const auto &e : entries) {
             registerFunction(ns, e.name, e.fn);
+            if (e.maxOut >= 0)
+                registerFunctionArity(ns, e.name, e.maxOut);
+        }
     }
     void registerFunctions(keel::ArrayRef<BuiltinEntry> entries) {
-        for (const auto &e : entries)
+        for (const auto &e : entries) {
             registerFunction(e.name, e.fn);
+            if (e.maxOut >= 0)
+                registerFunctionArity(e.name, e.maxOut);
+        }
     }
     virtual void registerHostCallback(keel::StringRef ns, keel::StringRef name,
                                       HostCallbackFn fn, OpaqueFnPtr targetFn,

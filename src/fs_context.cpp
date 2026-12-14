@@ -189,6 +189,8 @@ keel::i32 FsContext::openFile(keel::StringRef userPath, keel::StringRef modeRaw)
     OpenFile f;
     f.path = r.path.clone();
     f.mode = keel::String(modeView);
+    f.permission = keel::String(modeRaw);
+    f.machineFmt = keel::String::from("ieee-le");
     f.fs = r.fs;
     f.forRead = canRead;
     f.forWrite = canWrite;
