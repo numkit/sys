@@ -11,6 +11,7 @@
 #include <keel/ref.h>
 
 #include <numkit/value/error.hpp>
+#include <numkit/value/struct_ops.hpp>
 
 namespace numkit::sys {
 
@@ -32,9 +33,9 @@ void RngContext::shuffle() noexcept
 Value RngContext::state(keel::Allocator *mr) const
 {
     auto blob = stream_.serialize_state(mr);
-    auto s = Value::structure(mr);
-    s.field("Type")  = Value::fromString("twister", mr);
-    s.field("State") = Value::fromString(blob, mr);
+    auto s = structs::create(mr);
+    structs::fieldMut(s, "Type")  = Value::fromString("twister", mr);
+    structs::fieldMut(s, "State") = Value::fromString(blob, mr);
     return s;
 }
 
@@ -44,11 +45,11 @@ void RngContext::restore(const Value &st)
         throw Error("rng: state must be a struct from rng()",
                     0, 0, "rng", "", "numkit:rng:notStruct");
     }
-    if (!st.hasField("State")) {
+    if (!structs::hasField(st, "State")) {
         throw Error("rng: state struct missing .State field",
                     0, 0, "rng", "", "numkit:rng:noStateField");
     }
-    const auto &blob = st.field("State");
+    const auto &blob = structs::field(st, "State");
     if (!blob.isText()) {
         throw Error("rng: .State must be a char array",
                     0, 0, "rng", "", "numkit:rng:badState");
