@@ -12,6 +12,7 @@
 #include <keel/process.h>
 #include <keel/small_array.h>
 #include <keel/string.h>
+#include <keel/array.h>
 
 namespace numkit::sys {
 

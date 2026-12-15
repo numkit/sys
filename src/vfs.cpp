@@ -7,6 +7,7 @@
 #include <keel/format.h>
 #include <keel/exception.h>
 #include <keel/fs.h>
+#include <keel/array.h>
 
 namespace numkit::sys {
 

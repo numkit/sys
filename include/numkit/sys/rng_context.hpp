@@ -19,6 +19,7 @@
 #include <numkit/value/error.hpp>
 #include <numkit/value/transform.hpp>
 #include <numkit/value/value.hpp>
+#include <numkit/value/coercions.hpp>
 
 namespace numkit::sys {
 
@@ -144,7 +145,7 @@ private:
         }
         argcheck::arrayDimReal(a0, fn);
         keel::ArenaTemp scratch = keel::get_scratch(mr);
-        const auto sv = a0.viewDouble(scratch);
+        const auto sv = coerce::viewDouble(a0, scratch);
         dims.reserve(sv.size());
         for (keel::f64 x : sv)
             dims.push_back(argcheck::arrayDim(x, fn));
@@ -230,7 +231,7 @@ template <typename SampleFn, typename... Params>
 
     Value out = Value::forDimsUninit(targetDims, ValueType::DOUBLE, mr);
     if (total == 0u) return anySingle ? Value::forDims(targetDims, ValueType::SINGLE, mr) : out;
-    keel::f64 *od = out.doubleDataMut();
+    keel::f64 *od = out.dataMut<keel::f64>();
     if (allScalar) {
         auto packAndFill = [&](auto... scalars) {
             for (keel::usize i = 0u; i < total; ++i)
@@ -240,7 +241,7 @@ template <typename SampleFn, typename... Params>
         return narrowDoubleToSingleIf(out, anySingle, mr);
     }
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const keel::f64 *ptrs[sizeof...(Params)] = {params.viewDouble(scratch).data()...};
+    const keel::f64 *ptrs[sizeof...(Params)] = {coerce::viewDouble(params, scratch).data()...};
     detail_rng::fillRngSampleTuple<sizeof...(Params)>(
         rng, sampleScalar, ptrs, numels, od, total,
         ::numkit::detail_transform::MakeIdxSeq<sizeof...(Params)>{});

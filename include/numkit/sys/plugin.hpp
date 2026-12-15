@@ -144,7 +144,7 @@ public:
         } else {
             xVal = Value::matrixUninit(shapeRows, shapeCols, ValueType::DOUBLE, allocator());
             if (!x.empty()) {
-                keel::mem_copy(xVal.doubleDataMut(), x.data(), x.size() * sizeof(keel::f64));
+                keel::mem_copy(xVal.dataMut<keel::f64>(), x.data(), x.size() * sizeof(keel::f64));
             }
         }
         const auto outs = callFunctionHandleWithExtra(handle, xVal, extraArgs, 1u, env);
