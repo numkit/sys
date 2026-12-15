@@ -6,6 +6,7 @@
 
 #include <numkit/sys/rng_context.hpp>
 #include <numkit/value/value.hpp>
+#include <numkit/value/subscripts.hpp>
 
 namespace {
 
@@ -64,7 +65,7 @@ TEST(SysRngContextTest, ParseRngDimsAndSampleRngSameNumel)
     EXPECT_EQ(samples.dims().rows(), 2u);
     EXPECT_EQ(samples.dims().cols(), 3u);
     for (keel::usize i = 0u; i < 6u; ++i)
-        EXPECT_TRUE(keel::is_finite(samples(i)));
+        EXPECT_TRUE(keel::is_finite(numkit::doubleElem(samples, i)));
 }
 
 } // namespace
