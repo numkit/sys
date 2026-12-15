@@ -10,6 +10,7 @@
 #include <numkit/value/error.hpp>
 #include <numkit/value/object.hpp>
 #include <numkit/value/value.hpp>
+#include <numkit/value/fn_handle.hpp>
 
 #include <keel/array.h>
 #include <keel/exception.h>
@@ -88,7 +89,7 @@ public:
     {
         keel::StringRef fnName;
         if (handle.isFuncHandle()) {
-            fnName = handle.funcHandleNameRef();
+            fnName = fn_handle::nameRef(handle);
         } else if (handle.isChar() || handle.isString()) {
             fnName = handle.asStringRef();
         }
@@ -212,7 +213,7 @@ public:
         CallContext ctx{this, nullptr};
 
         if (!args.empty() && args[0].isObject()) {
-            const BuiltinClass *cls = findClass(args[0].objectClassNameRef());
+            const BuiltinClass *cls = findClass(objects::classNameRef(args[0]));
             if (cls) {
                 if (const ObjectMethod *m = cls->methods.get(name); m && *m) {
                     Value selfCopy = args[0];
@@ -241,7 +242,7 @@ public:
     keel::String formatValue(const Value &v) const
     {
         if (!v.isObject()) return v.toString();
-        const BuiltinClass *cls = findClass(v.objectClassNameRef());
+        const BuiltinClass *cls = findClass(objects::classNameRef(v));
         if (cls) {
             if (const ObjectMethod *charFn = cls->methods.get("char"); charFn && *charFn) {
                 Value selfCopy = v;
