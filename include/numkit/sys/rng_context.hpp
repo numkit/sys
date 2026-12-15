@@ -207,7 +207,7 @@ template <typename SampleFn, typename... Params>
         }
     }
     if (allScalar && sizeArgs.empty())
-        return narrowDoubleToSingleIf(Value::scalar(sampleScalar(rng, params.toScalar()...), mr), anySingle, mr);
+        return coerce::narrowDoubleToSingleIf(Value::scalar(sampleScalar(rng, params.toScalar()...), mr), anySingle, mr);
 
     if (sizeArgs.empty()) {
         for (keel::usize k = 0u; k < sizeof...(Params); ++k) {
@@ -238,14 +238,14 @@ template <typename SampleFn, typename... Params>
                 od[i] = sampleScalar(rng, scalars...);
         };
         packAndFill(params.toScalar()...);
-        return narrowDoubleToSingleIf(out, anySingle, mr);
+        return coerce::narrowDoubleToSingleIf(out, anySingle, mr);
     }
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const keel::f64 *ptrs[sizeof...(Params)] = {coerce::viewDouble(params, scratch).data()...};
     detail_rng::fillRngSampleTuple<sizeof...(Params)>(
         rng, sampleScalar, ptrs, numels, od, total,
         ::numkit::detail_transform::MakeIdxSeq<sizeof...(Params)>{});
-    return narrowDoubleToSingleIf(out, anySingle, mr);
+    return coerce::narrowDoubleToSingleIf(out, anySingle, mr);
 }
 
 } // namespace numkit::sys
