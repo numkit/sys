@@ -42,7 +42,7 @@ if(NOT TARGET keel::random)
     FetchContent_Declare(
         keel_random
         GIT_REPOSITORY https://github.com/keelcpp/random.git
-        GIT_TAG        448a3e2f3541c48a29d8059bc4c35c9943e5b71c
+        GIT_TAG        de288bc8102defddaad1999214636d1626567bc8
     )
     FetchContent_MakeAvailable(keel_random)
 endif()
