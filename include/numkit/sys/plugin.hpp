@@ -54,9 +54,9 @@ using BuiltinFn = void (*)(keel::ArrayRef<Value> args,
                            CallContext &ctx);
 
 struct BuiltinEntry {
-    const char *name;
-    BuiltinFn   fn;
-    keel::i32   maxOut = -1;
+    keel::StringRef name;
+    BuiltinFn       fn;
+    keel::i32       maxOut = -1;
 };
 
 using OpaqueFnPtr = void (*)();

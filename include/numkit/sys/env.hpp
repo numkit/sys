@@ -5,11 +5,12 @@
 
 #include <keel/env.h>
 #include <keel/format.h>
+#include <keel/ref.h>
 #include <keel/string.h>
 
 namespace numkit::sys {
 
-inline constexpr const char *kEnvPrefix = "NUMKIT";
+inline constexpr keel::StringRef kEnvPrefix = "NUMKIT";
 
 inline keel::String envVarName(keel::StringRef suffix, keel::Allocator *alloc = nullptr)
 {

@@ -113,7 +113,7 @@ ToolInfo findCMake() {
     }
 
 #ifdef _WIN32
-    const char *candidates[] = {
+    constexpr keel::StringRef candidates[] = {
         "C:\\Program Files\\CMake\\bin\\cmake.exe",
         "C:\\Program Files (x86)\\CMake\\bin\\cmake.exe",
         "C:\\Program Files\\Microsoft Visual Studio\\2022\\Professional\\Common7\\IDE\\CommonExtensions\\Microsoft\\CMake\\CMake\\bin\\cmake.exe",
@@ -125,7 +125,7 @@ ToolInfo findCMake() {
         "C:\\Program Files (x86)\\Microsoft Visual Studio\\2019\\BuildTools\\Common7\\IDE\\CommonExtensions\\Microsoft\\CMake\\CMake\\bin\\cmake.exe"
     };
 #else
-    const char *candidates[] = {
+    constexpr keel::StringRef candidates[] = {
         "/usr/local/bin/cmake",
         "/opt/homebrew/bin/cmake",
         "/usr/bin/cmake",
@@ -133,7 +133,7 @@ ToolInfo findCMake() {
     };
 #endif
 
-    for (const char *c : candidates) {
+    for (keel::StringRef c : candidates) {
         if (isRegularFile(c)) {
             ToolInfo info;
             info.found = true;
@@ -169,21 +169,21 @@ ToolInfo findNinja() {
     }
 
 #ifdef _WIN32
-    const char *candidates[] = {
+    constexpr keel::StringRef candidates[] = {
         "C:\\Program Files\\Microsoft Visual Studio\\2022\\Professional\\Common7\\IDE\\CommonExtensions\\Microsoft\\CMake\\Ninja\\ninja.exe",
         "C:\\Program Files\\Microsoft Visual Studio\\2022\\Community\\Common7\\IDE\\CommonExtensions\\Microsoft\\CMake\\Ninja\\ninja.exe",
         "C:\\Program Files\\Microsoft Visual Studio\\2022\\Enterprise\\Common7\\IDE\\CommonExtensions\\Microsoft\\CMake\\Ninja\\ninja.exe",
         "C:\\Program Files\\Microsoft Visual Studio\\2022\\BuildTools\\Common7\\IDE\\CommonExtensions\\Microsoft\\CMake\\Ninja\\ninja.exe"
     };
 #else
-    const char *candidates[] = {
+    constexpr keel::StringRef candidates[] = {
         "/usr/local/bin/ninja",
         "/opt/homebrew/bin/ninja",
         "/usr/bin/ninja"
     };
 #endif
 
-    for (const char *c : candidates) {
+    for (keel::StringRef c : candidates) {
         if (isRegularFile(c)) {
             ToolInfo info;
             info.found = true;
@@ -206,20 +206,20 @@ ToolInfo findGit() {
     }
 
 #ifdef _WIN32
-    const char *candidates[] = {
+    constexpr keel::StringRef candidates[] = {
         "C:\\Program Files\\Git\\cmd\\git.exe",
         "C:\\Program Files\\Git\\bin\\git.exe",
         "C:\\Program Files (x86)\\Git\\cmd\\git.exe"
     };
 #else
-    const char *candidates[] = {
+    constexpr keel::StringRef candidates[] = {
         "/usr/bin/git",
         "/usr/local/bin/git",
         "/opt/homebrew/bin/git"
     };
 #endif
 
-    for (const char *c : candidates) {
+    for (keel::StringRef c : candidates) {
         if (isRegularFile(c)) {
             ToolInfo info;
             info.found = true;
@@ -262,7 +262,7 @@ keel::Array<ToolInfo> findAllCxxCompilers() {
     }
 
 #ifdef _WIN32
-    const char *vswhere = "C:\\Program Files (x86)\\Microsoft Visual Studio\\Installer\\vswhere.exe";
+    constexpr keel::StringRef vswhere = "C:\\Program Files (x86)\\Microsoft Visual Studio\\Installer\\vswhere.exe";
     if (keel::fs_exists(vswhere)) {
         auto res = runProcess(keel::format("\"{}\" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath", vswhere));
         if (res.ok()) {

@@ -22,9 +22,9 @@ using MtimesTransposedFn = Value (*)(const Value &, keel::u8, const Value &, kee
 using MtimesAccumulateFn = Value (*)(Value &, bool, const Value &, keel::u8, const Value &, keel::u8, keel::Allocator *);
 
 struct HelpItem {
-    const char *name;
-    const char *signature;
-    const char *summary;
+    keel::StringRef name;
+    keel::StringRef signature;
+    keel::StringRef summary;
 };
 
 struct PausableLoopPlan {
