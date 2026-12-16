@@ -2,7 +2,7 @@
 //
 // Engine-free `PluginContext` implementation for standalone toolbox execution.
 // Depends ONLY on L0 (`numkit/value` and `numkit/sys`) — zero dependency on
-// `numkit/ops` or `numkit/core` (no parser, AST, TreeWalker, or VM).
+// `numkit/engine` (no parser, AST, TreeWalker, or VM).
 #pragma once
 
 #include <numkit/sys/fs_context.hpp>
