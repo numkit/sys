@@ -18,7 +18,7 @@
 #include <keel/string.h>
 
 #ifndef NUMKIT_PLUGIN_ABI_VERSION
-#  define NUMKIT_PLUGIN_ABI_VERSION 2
+#  define NUMKIT_PLUGIN_ABI_VERSION 3
 #endif
 
 #if !defined(NUMKIT_PLUGIN_EXPORT)
@@ -79,6 +79,7 @@ using ExternalFunc = keel::SmallFunction<void(keel::ArrayRef<Value> args,
 class PluginContext {
 public:
     virtual ~PluginContext() = default;
+    virtual keel::u32 abiVersion() const noexcept { return NUMKIT_PLUGIN_ABI_VERSION; }
     virtual keel::Allocator *allocator() const noexcept = 0;
     virtual void registerFunction(keel::StringRef ns, keel::StringRef name, BuiltinFn fn) = 0;
     virtual void registerFunction(keel::StringRef name, BuiltinFn fn) = 0;
@@ -179,7 +180,6 @@ public:
             outs[i] = keel::move(res[i]);
         }
     }
-    virtual keel::u32 abiVersion() const noexcept { return NUMKIT_PLUGIN_ABI_VERSION; }
 
     virtual sys::ProcessResult runProcess(keel::StringRef command) {
         return sys::runProcess(command, allocator());
@@ -292,6 +292,8 @@ struct CallContext
 
 } // namespace numkit
 
-// Entry point type of every dynamic module:
+// Entry point types of every dynamic module:
+// extern "C" NUMKIT_PLUGIN_EXPORT keel::u32 numkit_plugin_abi_version() noexcept;
 // extern "C" NUMKIT_PLUGIN_EXPORT bool numkit_plugin_init(numkit::PluginContext &ctx);
+typedef keel::u32 (*NumkitPluginAbiVersionFn)();
 typedef bool (*NumkitPluginInitFn)(numkit::PluginContext &ctx);
