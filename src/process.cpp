@@ -10,10 +10,18 @@
 
 namespace numkit::sys {
 
-ProcessResult runProcess(keel::StringRef command, keel::Allocator *alloc)
+ProcessResult runProcess(keel::StringRef command,
+                         keel::StringRef cwd,
+                         keel::ArrayRef<keel::ProcessEnvVar> env,
+                         keel::Allocator *alloc)
 {
     keel::Allocator *a = alloc ? alloc : keel::default_allocator();
+    if (command.empty()) {
+        return {0, keel::String(a)};
+    }
     keel::ProcessOptions opts;
+    opts.cwd = cwd;
+    opts.env = env;
     opts.capture_stdout = true;
     opts.capture_stderr = true;
     opts.merge_stderr = true;
@@ -27,6 +35,11 @@ ProcessResult runProcess(keel::StringRef command, keel::Allocator *alloc)
     }
     return {-1, keel::format_alloc(a, "runProcess: failed to spawn process for command: {} ({})",
                                    command, keel::error_message(res.error()))};
+}
+
+ProcessResult runProcess(keel::StringRef command, keel::Allocator *alloc)
+{
+    return runProcess(command, {}, {}, alloc);
 }
 
 bool isCommandAvailable(keel::StringRef commandName)

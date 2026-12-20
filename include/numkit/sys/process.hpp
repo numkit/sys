@@ -4,6 +4,8 @@
 #pragma once
 
 #include <keel/core.h>
+#include <keel/process.h>
+#include <keel/ref.h>
 #include <keel/string.h>
 
 namespace numkit::sys {
@@ -16,6 +18,13 @@ struct ProcessResult {
 
 // Runs a system command synchronously, capturing combined stdout and stderr.
 ProcessResult runProcess(keel::StringRef command, keel::Allocator *alloc = nullptr);
+
+// Runs a system command synchronously with explicit working directory and
+// environment variable overrides, capturing combined stdout and stderr.
+ProcessResult runProcess(keel::StringRef command,
+                         keel::StringRef cwd,
+                         keel::ArrayRef<keel::ProcessEnvVar> env,
+                         keel::Allocator *alloc = nullptr);
 
 // Checks if an executable command is available in PATH / system.
 bool isCommandAvailable(keel::StringRef commandName);
