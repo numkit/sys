@@ -54,8 +54,32 @@ void FsContext::pushScriptOrigin(keel::StringRef fsName, keel::StringRef scriptD
 void FsContext::pushScriptOrigin(keel::StringRef fsName, keel::StringRef scriptDir,
                                  keel::StringRef scriptFile)
 {
+    auto hasPathSyntax = [](keel::StringRef p) noexcept {
+        return p.find('/') != keel::kInvalidIndex
+               || p.find('\\') != keel::kInvalidIndex
+               || p.find(':') != keel::kInvalidIndex;
+    };
+    const keel::StringRef effFs = fsName.empty() ? keel::StringRef("native") : fsName;
+    VirtualFS *vfs = findVirtualFS(effFs);
+
+    keel::String canonDir;
+    if (!scriptDir.empty()) {
+        if (hasPathSyntax(scriptDir))
+            canonDir = vfs ? vfs->canonicalPath(scriptDir) : keel::path_normalize(scriptDir);
+        else
+            canonDir = keel::String(scriptDir);
+    }
+
+    keel::String canonFile;
+    if (!scriptFile.empty()) {
+        if (hasPathSyntax(scriptFile))
+            canonFile = vfs ? vfs->canonicalPath(scriptFile) : keel::path_normalize(scriptFile);
+        else
+            canonFile = keel::String(scriptFile);
+    }
+
     scriptOriginStack_.push_back(
-        {keel::String(fsName), keel::String(scriptDir), keel::String(scriptFile)});
+        {keel::String(fsName), keel::move(canonDir), keel::move(canonFile)});
 }
 
 void FsContext::popScriptOrigin()

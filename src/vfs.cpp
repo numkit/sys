@@ -11,6 +11,18 @@
 
 namespace numkit::sys {
 
+keel::String VirtualFS::canonicalPath(keel::StringRef path) const
+{
+    return path.empty() ? keel::String{} : keel::path_normalize(path);
+}
+
+bool VirtualFS::sameFile(keel::StringRef a, keel::StringRef b) const noexcept
+{
+    if (a.empty() || b.empty())
+        return false;
+    return canonicalPath(a) == canonicalPath(b);
+}
+
 keel::String NativeFS::readFile(keel::StringRef path)
 {
     auto res = keel::fs_read_text(path);
@@ -127,6 +139,27 @@ keel::String NativeFS::cwd()
     auto res = keel::fs_current_dir();
     if (res.is_err()) return {};
     return keel::move(res.value());
+}
+
+keel::String NativeFS::canonicalPath(keel::StringRef path) const
+{
+    const keel::StringRef trimmed = path.trim();
+    if (trimmed.empty())
+        return {};
+    auto rp = keel::fs_realpath(trimmed);
+    if (rp.is_ok())
+        return keel::path_normalize(rp.value().as_ref());
+    auto wc = keel::fs_weakly_canonical(trimmed);
+    if (wc.is_ok())
+        return keel::path_normalize(wc.value().as_ref());
+    return keel::path_normalize(trimmed);
+}
+
+bool NativeFS::sameFile(keel::StringRef a, keel::StringRef b) const noexcept
+{
+    if (a.empty() || b.empty())
+        return false;
+    return keel::fs_same_file(a, b);
 }
 
 } // namespace numkit::sys

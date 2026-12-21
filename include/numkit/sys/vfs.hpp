@@ -123,6 +123,9 @@ public:
     {
         return {};
     }
+
+    virtual keel::String canonicalPath(keel::StringRef path) const;
+    virtual bool sameFile(keel::StringRef a, keel::StringRef b) const noexcept;
 };
 
 // ── NativeFS — backed by keel::fs_* ──
@@ -142,6 +145,8 @@ public:
     void unlink(keel::StringRef path) override;
     keel::String tempArea() override;
     keel::String cwd() override;
+    keel::String canonicalPath(keel::StringRef path) const override;
+    bool sameFile(keel::StringRef a, keel::StringRef b) const noexcept override;
 };
 
 // ── CallbackFS — delegates to keel::Function hooks (WASM / browser bridge) ──
@@ -162,6 +167,8 @@ public:
     using UnlinkFunc = keel::Function<void(keel::StringRef)>;
     using TempAreaFunc = keel::Function<keel::String()>;
     using CwdFunc = keel::Function<keel::String()>;
+    using CanonicalPathFunc = keel::Function<keel::String(keel::StringRef)>;
+    using SameFileFunc = keel::Function<bool(keel::StringRef, keel::StringRef)>;
 
     CallbackFS(keel::StringRef n, ReadFunc r, WriteFunc w, ExistsFunc e)
         : name_(n)
@@ -213,6 +220,8 @@ public:
     void setUnlink(UnlinkFunc f) { unlink_ = keel::move(f); }
     void setTempArea(TempAreaFunc f) { tempArea_ = keel::move(f); }
     void setCwd(CwdFunc f) { cwd_ = keel::move(f); }
+    void setCanonicalPath(CanonicalPathFunc f) { canonicalPath_ = keel::move(f); }
+    void setSameFile(SameFileFunc f) { sameFile_ = keel::move(f); }
 
     keel::Array<DirEntry> listDir(keel::StringRef path) override
     {
@@ -247,6 +256,14 @@ public:
     {
         return cwd_ ? cwd_() : keel::String{};
     }
+    keel::String canonicalPath(keel::StringRef path) const override
+    {
+        return canonicalPath_ ? canonicalPath_(path) : VirtualFS::canonicalPath(path);
+    }
+    bool sameFile(keel::StringRef a, keel::StringRef b) const noexcept override
+    {
+        return sameFile_ ? sameFile_(a, b) : VirtualFS::sameFile(a, b);
+    }
 
 private:
     keel::String name_;
@@ -263,6 +280,8 @@ private:
     UnlinkFunc unlink_;
     TempAreaFunc tempArea_;
     CwdFunc cwd_;
+    CanonicalPathFunc canonicalPath_;
+    SameFileFunc sameFile_;
 };
 
 } // namespace numkit::sys
