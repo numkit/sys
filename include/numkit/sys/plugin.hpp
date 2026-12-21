@@ -254,6 +254,11 @@ public:
     // toolbox/plugin loops. Throws numkit::Error when cancelled or timed out.
     virtual void checkCancelled() const {}
     virtual bool isCancelRequested() const noexcept { return false; }
+    virtual void notifyDrawnow(sys::DrawnowMode mode = sys::DrawnowMode::Full, bool allowCallbacks = true) {
+        keel::unused(mode);
+        keel::unused(allowCallbacks);
+    }
+    virtual void notifyIdleSlice() {}
 
     static void requireContext(PluginContext *ctx,
                                keel::StringRef callerName,

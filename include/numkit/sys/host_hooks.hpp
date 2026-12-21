@@ -58,6 +58,15 @@ using MatFileInspectFn = bool (*)(const FsContext::ResolvedPath &rp,
                                   keel::Array<MatVarInfo> &outVars,
                                   keel::Allocator *mr);
 
+enum class DrawnowMode : keel::u8 {
+    Full = 0u,
+    LimitRate = 1u,
+    NoCallbacks = 2u,
+};
+
+using DrawnowHookFn = keel::Function<void(DrawnowMode mode, bool allowCallbacks)>;
+using IdleSliceHookFn = keel::Function<void()>;
+
 } // namespace numkit::sys
 
 namespace numkit {
@@ -71,5 +80,8 @@ using sys::PausableLoopPlan;
 using sys::PausableLoopPlanner;
 using sys::MatVarInfo;
 using sys::MatFileInspectFn;
+using sys::DrawnowMode;
+using sys::DrawnowHookFn;
+using sys::IdleSliceHookFn;
 
 } // namespace numkit
