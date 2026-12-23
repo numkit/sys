@@ -66,6 +66,7 @@ enum class DrawnowMode : keel::u8 {
 
 using DrawnowHookFn = keel::Function<void(DrawnowMode mode, bool allowCallbacks)>;
 using IdleSliceHookFn = keel::Function<void()>;
+using CancelPollHookFn = keel::Function<bool()>;
 
 } // namespace numkit::sys
 
@@ -83,5 +84,6 @@ using sys::MatFileInspectFn;
 using sys::DrawnowMode;
 using sys::DrawnowHookFn;
 using sys::IdleSliceHookFn;
+using sys::CancelPollHookFn;
 
 } // namespace numkit
