@@ -241,13 +241,13 @@ ToolInfo findZig() {
     };
     for (const auto &p : portableCandidates) {
         if (isRegularFile(p)) {
-            auto info = probeCandidate("zig c++", p, "version", "c++");
+            auto info = probeCandidate("zig c++", p, "--version", "c++");
             if (info.found) return info;
         }
     }
 
     if (isCommandAvailable("zig")) {
-        auto info = probeCandidate("zig c++", "zig", "version", "c++");
+        auto info = probeCandidate("zig c++", "zig", "--version", "c++");
         if (info.found) return info;
     }
 
