@@ -74,6 +74,11 @@ using ExternalFunc = keel::SmallFunction<void(keel::ArrayRef<Value> args,
                                               keel::MutArrayRef<Value> outs,
                                               CallContext &ctx), 32>;
 
+enum class ExportScope : keel::u8 {
+    NamespaceOnly = 0u,
+    CoreBuiltin   = 1u,
+};
+
 // PluginContext: host interface passed to numkit_plugin_init.
 // Inherited by HostPluginContext in the host engine.
 class PluginContext {
@@ -89,7 +94,13 @@ public:
     virtual void registerFunctionArity(keel::StringRef name, keel::i32 maxOut) {
         keel::unused(name); keel::unused(maxOut);
     }
-    void registerFunctions(keel::StringRef ns, keel::ArrayRef<BuiltinEntry> entries) {
+    void registerFunctions(keel::StringRef ns, keel::ArrayRef<BuiltinEntry> entries,
+                           ExportScope scope = ExportScope::NamespaceOnly) {
+        if (scope == ExportScope::CoreBuiltin && !ns.empty()) {
+            for (const auto &e : entries)
+                registerCoreFunction(ns, e.name, e.fn, e.maxOut);
+            return;
+        }
         for (const auto &e : entries) {
             registerFunction(ns, e.name, e.fn);
             if (e.maxOut >= 0)
@@ -259,6 +270,17 @@ public:
         keel::unused(allowCallbacks);
     }
     virtual void notifyIdleSlice() {}
+
+    // Appended at end of vtable to preserve ABI v3 slot layout for existing plugins.
+    virtual void registerCoreFunction(keel::StringRef ns, keel::StringRef name,
+                                      BuiltinFn fn, keel::i32 maxOut = -1) {
+        registerFunction(ns, name, fn);
+        if (maxOut >= 0) registerFunctionArity(ns, name, maxOut);
+        if (!ns.empty()) {
+            registerFunction(name, fn);
+            if (maxOut >= 0) registerFunctionArity(name, maxOut);
+        }
+    }
 
     static void requireContext(PluginContext *ctx,
                                keel::StringRef callerName,
