@@ -8,6 +8,7 @@
 #include <numkit/value/error.hpp>
 #include <numkit/sys/process.hpp>
 #include <numkit/sys/fs_context.hpp>
+#include <numkit/sys/aot_module.hpp>
 #include <numkit/sys/host_hooks.hpp>
 
 #include <keel/array.h>
@@ -73,11 +74,6 @@ using ExternalFunc = keel::SmallFunction<void(keel::ArrayRef<Value> args,
                                               keel::usize nargout,
                                               keel::MutArrayRef<Value> outs,
                                               CallContext &ctx), 32>;
-
-enum class ExportScope : keel::u8 {
-    NamespaceOnly = 0u,
-    CoreBuiltin   = 1u,
-};
 
 // PluginContext: host interface passed to numkit_plugin_init.
 // Inherited by HostPluginContext in the host engine.
@@ -280,6 +276,9 @@ public:
             registerFunction(name, fn);
             if (maxOut >= 0) registerFunctionArity(name, maxOut);
         }
+    }
+    virtual void registerAotModule(const sys::AotModuleView &mod) {
+        keel::unused(mod);
     }
 
     static void requireContext(PluginContext *ctx,
