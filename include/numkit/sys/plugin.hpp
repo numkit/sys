@@ -40,7 +40,10 @@
 
 namespace numkit {
 
-namespace sys { class RngContext; }
+namespace sys {
+class RngContext;
+class SystemProvider;
+}
 using sys::RngContext;
 
 class PluginContext;
@@ -280,6 +283,7 @@ public:
     virtual void registerAotModule(const sys::AotModuleView &mod) {
         keel::unused(mod);
     }
+    virtual sys::SystemProvider *systemProviderPtr() const noexcept { return nullptr; }
 
     static void requireContext(PluginContext *ctx,
                                keel::StringRef callerName,

@@ -23,6 +23,66 @@ bool VirtualFS::sameFile(keel::StringRef a, keel::StringRef b) const noexcept
     return canonicalPath(a) == canonicalPath(b);
 }
 
+namespace {
+
+void removeTreeVfs(VirtualFS &vfs, keel::StringRef path)
+{
+    auto st = vfs.stat(path);
+    if (!st) return;
+    if (st->kind == FileStat::Kind::Directory) {
+        auto entries = vfs.listDir(path);
+        for (const auto &e : entries) {
+            if (e.name == "." || e.name == "..") continue;
+            const keel::String child = keel::path_join(path, e.name.as_ref());
+            removeTreeVfs(vfs, child.as_ref());
+        }
+        vfs.rmdir(path);
+    } else {
+        vfs.unlink(path);
+    }
+}
+
+} // namespace
+
+void VirtualFS::copy(keel::StringRef src, keel::StringRef dst, bool overwrite)
+{
+    auto st = stat(src);
+    if (!st)
+        throw keel::Exception(keel::format("{}: source '{}' does not exist", name(), src).c_str());
+    if (sameFile(src, dst))
+        return;
+    if (!overwrite && exists(dst))
+        throw keel::Exception(keel::format("{}: destination '{}' already exists", name(), dst).c_str());
+    if (st->kind == FileStat::Kind::Directory) {
+        mkdir(dst);
+        auto entries = listDir(src);
+        for (const auto &e : entries) {
+            if (e.name == "." || e.name == "..") continue;
+            const keel::String csrc = keel::path_join(src, e.name.as_ref());
+            const keel::String cdst = keel::path_join(dst, e.name.as_ref());
+            copy(csrc.as_ref(), cdst.as_ref(), overwrite);
+        }
+        return;
+    }
+    writeFileBytes(dst, readFileBytes(src));
+}
+
+void VirtualFS::move(keel::StringRef src, keel::StringRef dst)
+{
+    if (sameFile(src, dst))
+        return;
+    copy(src, dst, true);
+    removeTreeVfs(*this, src);
+}
+
+void VirtualFS::touch(keel::StringRef path)
+{
+    if (!exists(path))
+        writeFile(path, "");
+    else
+        writeFileBytes(path, readFileBytes(path));
+}
+
 keel::String NativeFS::readFile(keel::StringRef path)
 {
     auto res = keel::fs_read_text(path);
@@ -160,6 +220,55 @@ bool NativeFS::sameFile(keel::StringRef a, keel::StringRef b) const noexcept
     if (a.empty() || b.empty())
         return false;
     return keel::fs_same_file(a, b);
+}
+
+void NativeFS::copy(keel::StringRef src, keel::StringRef dst, bool overwrite)
+{
+    if (!keel::fs_exists(src))
+        throw keel::Exception(keel::format("cannot copy '{}': not found", src).c_str());
+    if (keel::fs_same_file(src, dst))
+        return;
+    if (!overwrite && keel::fs_exists(dst))
+        throw keel::Exception(keel::format("cannot copy to '{}': destination exists", dst).c_str());
+    keel::Error err = keel::fs_is_dir(src)
+        ? keel::fs_copy_tree(src, dst, keel::CopyTreeOptions{.overwrite_existing = overwrite})
+        : keel::fs_copy_file(src, dst);
+    if (err.is_err())
+        throw keel::Exception(keel::format("cannot copy '{}' to '{}': {}", src, dst, keel::error_message(err)).c_str());
+}
+
+void NativeFS::move(keel::StringRef src, keel::StringRef dst)
+{
+    if (!keel::fs_exists(src))
+        throw keel::Exception(keel::format("cannot move '{}': not found", src).c_str());
+    if (keel::fs_same_file(src, dst))
+        return;
+    if (keel::fs_is_file(src) && keel::fs_is_file(dst))
+        keel::discard(keel::fs_remove(dst));
+    keel::Error err = keel::fs_move(src, dst);
+    if (err.is_err())
+        throw keel::Exception(keel::format("cannot move '{}' to '{}': {}", src, dst, keel::error_message(err)).c_str());
+}
+
+void NativeFS::touch(keel::StringRef path)
+{
+    if (!keel::fs_exists(path)) {
+        keel::Error err = keel::fs_write_file(path, keel::ByteRef{});
+        if (err.is_err())
+            throw keel::Exception(keel::format("cannot touch '{}': {}", path, keel::error_message(err)).c_str());
+        return;
+    }
+    keel::Error err = keel::fs_set_mtime_now(path);
+    if (err.is_err())
+        throw keel::Exception(keel::format("cannot touch '{}': {}", path, keel::error_message(err)).c_str());
+}
+
+keel::Optional<DiskSpaceInfo> NativeFS::diskSpace(keel::StringRef path)
+{
+    auto res = keel::fs_disk_space(path);
+    if (res.is_err())
+        return keel::kNullOpt;
+    return DiskSpaceInfo{res->total_bytes, res->free_bytes, res->available_bytes};
 }
 
 } // namespace numkit::sys

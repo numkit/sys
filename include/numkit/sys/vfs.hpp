@@ -64,6 +64,13 @@ struct FileStat
     Kind kind = Kind::Other;
 };
 
+struct DiskSpaceInfo
+{
+    keel::u64 totalBytes = 0;
+    keel::u64 freeBytes = 0;
+    keel::u64 availableBytes = 0;
+};
+
 class VirtualFS
 {
 public:
@@ -126,6 +133,11 @@ public:
 
     virtual keel::String canonicalPath(keel::StringRef path) const;
     virtual bool sameFile(keel::StringRef a, keel::StringRef b) const noexcept;
+
+    virtual void copy(keel::StringRef src, keel::StringRef dst, bool overwrite = true);
+    virtual void move(keel::StringRef src, keel::StringRef dst);
+    virtual void touch(keel::StringRef path);
+    virtual keel::Optional<DiskSpaceInfo> diskSpace(keel::StringRef /*path*/) { return keel::kNullOpt; }
 };
 
 // ── NativeFS — backed by keel::fs_* ──
@@ -147,6 +159,10 @@ public:
     keel::String cwd() override;
     keel::String canonicalPath(keel::StringRef path) const override;
     bool sameFile(keel::StringRef a, keel::StringRef b) const noexcept override;
+    void copy(keel::StringRef src, keel::StringRef dst, bool overwrite = true) override;
+    void move(keel::StringRef src, keel::StringRef dst) override;
+    void touch(keel::StringRef path) override;
+    keel::Optional<DiskSpaceInfo> diskSpace(keel::StringRef path) override;
 };
 
 // ── CallbackFS — delegates to keel::Function hooks (WASM / browser bridge) ──
@@ -169,6 +185,10 @@ public:
     using CwdFunc = keel::Function<keel::String()>;
     using CanonicalPathFunc = keel::Function<keel::String(keel::StringRef)>;
     using SameFileFunc = keel::Function<bool(keel::StringRef, keel::StringRef)>;
+    using CopyFunc = keel::Function<void(keel::StringRef, keel::StringRef, bool)>;
+    using MoveFunc = keel::Function<void(keel::StringRef, keel::StringRef)>;
+    using TouchFunc = keel::Function<void(keel::StringRef)>;
+    using DiskSpaceFunc = keel::Function<keel::Optional<DiskSpaceInfo>(keel::StringRef)>;
 
     CallbackFS(keel::StringRef n, ReadFunc r, WriteFunc w, ExistsFunc e)
         : name_(n)
@@ -222,6 +242,10 @@ public:
     void setCwd(CwdFunc f) { cwd_ = keel::move(f); }
     void setCanonicalPath(CanonicalPathFunc f) { canonicalPath_ = keel::move(f); }
     void setSameFile(SameFileFunc f) { sameFile_ = keel::move(f); }
+    void setCopy(CopyFunc f) { copy_ = keel::move(f); }
+    void setMove(MoveFunc f) { move_ = keel::move(f); }
+    void setTouch(TouchFunc f) { touch_ = keel::move(f); }
+    void setDiskSpace(DiskSpaceFunc f) { diskSpace_ = keel::move(f); }
 
     keel::Array<DirEntry> listDir(keel::StringRef path) override
     {
@@ -264,6 +288,25 @@ public:
     {
         return sameFile_ ? sameFile_(a, b) : VirtualFS::sameFile(a, b);
     }
+    void copy(keel::StringRef src, keel::StringRef dst, bool overwrite = true) override
+    {
+        if (copy_) { copy_(src, dst, overwrite); return; }
+        VirtualFS::copy(src, dst, overwrite);
+    }
+    void move(keel::StringRef src, keel::StringRef dst) override
+    {
+        if (move_) { move_(src, dst); return; }
+        VirtualFS::move(src, dst);
+    }
+    void touch(keel::StringRef path) override
+    {
+        if (touch_) { touch_(path); return; }
+        VirtualFS::touch(path);
+    }
+    keel::Optional<DiskSpaceInfo> diskSpace(keel::StringRef path) override
+    {
+        return diskSpace_ ? diskSpace_(path) : VirtualFS::diskSpace(path);
+    }
 
 private:
     keel::String name_;
@@ -282,6 +325,10 @@ private:
     CwdFunc cwd_;
     CanonicalPathFunc canonicalPath_;
     SameFileFunc sameFile_;
+    CopyFunc copy_;
+    MoveFunc move_;
+    TouchFunc touch_;
+    DiskSpaceFunc diskSpace_;
 };
 
 } // namespace numkit::sys
@@ -289,6 +336,7 @@ private:
 namespace numkit {
     using sys::DirEntry;
     using sys::FileStat;
+    using sys::DiskSpaceInfo;
     using sys::VirtualFS;
     using sys::NativeFS;
     using sys::CallbackFS;

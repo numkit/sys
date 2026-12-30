@@ -7,6 +7,7 @@
 
 #include <numkit/sys/fs_context.hpp>
 #include <numkit/sys/plugin.hpp>
+#include <numkit/sys/system_provider.hpp>
 #include <numkit/value/error.hpp>
 #include <numkit/value/object.hpp>
 #include <numkit/value/value.hpp>
@@ -132,6 +133,9 @@ public:
     {
         return fs_;
     }
+
+    void setSystemProvider(keel::UniquePtr<sys::SystemProvider> p) noexcept { sysProvider_ = keel::move(p); }
+    sys::SystemProvider *systemProviderPtr() const noexcept override { return sysProvider_.get(); }
 
     FsContext::ResolvedPath resolvePath(keel::StringRef userPath) const override
     {
@@ -298,6 +302,7 @@ private:
     sys::RngContext *rng_;
     keel::Allocator *alloc_;
     FsContext fs_;
+    keel::UniquePtr<sys::SystemProvider> sysProvider_;
     keel::HashMap<keel::String, keel::Arc<ExternalFunc>> qualifiedFuncs_;
     keel::HashMap<keel::String, keel::Arc<ExternalFunc>> bareFuncs_;
     keel::HashMap<keel::String, keel::UniquePtr<BuiltinClass>> classes_;
